@@ -1,0 +1,36 @@
+// src/common/base.service.ts
+import { NotFoundException } from '@nestjs/common';
+import { FindManyOptions, FindOneOptions, ObjectLiteral } from 'typeorm';
+import { BaseRepository } from './base.repository';
+
+export class BaseService<T extends ObjectLiteral, ID extends number | string = number> {
+  constructor(protected readonly repo: BaseRepository<T>) {}
+
+  findAll(options?: FindManyOptions<T>) {
+    return this.repo.findAll(options);
+  }
+
+  async findById(id: ID, options?: Omit<FindOneOptions<T>, 'where'>) {
+    const item = await this.repo.findOne({
+      ...(options || {}),
+      where: { id } as any,
+    });
+    if (!item) throw new NotFoundException(`Resource with id ${id} not found`);
+    return item;
+  }
+
+  create(dto: Partial<T>) {
+    return this.repo.create(dto as any);
+  }
+
+  async update(id: ID, dto: Partial<T>) {
+    // bảo toàn behavior của BaseRepository.save({...dto, id})
+    const updated = await this.repo.update(id as any, dto as any);
+    return updated;
+  }
+
+  async remove(id: ID) {
+    await this.repo.delete(id as any);
+    return { deleted: true };
+  }
+}
