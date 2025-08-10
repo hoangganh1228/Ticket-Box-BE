@@ -1,5 +1,5 @@
 {
-  "name": "coolmate-clone",
+  "name": "project-config",
   "version": "0.0.1",
   "description": "",
   "author": "",
@@ -34,6 +34,8 @@
     "bcrypt": "^6.0.0",
     "class-transformer": "^0.5.1",
     "class-validator": "^0.14.2",
+    "cookie-parser": "^1.4.7",
+    "helmet": "^8.1.0",
     "multer": "^2.0.2",
     "mysql2": "^3.14.3",
     "passport-jwt": "^4.0.1",

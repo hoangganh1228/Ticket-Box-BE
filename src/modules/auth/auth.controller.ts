@@ -1,5 +1,5 @@
 // src/auth/auth.controller.ts
-import { Body, Controller, Get, HttpCode, Post, Res, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Post, Req, Res, UseGuards } from '@nestjs/common';
 import { Response } from 'express';
 import { AuthService } from './auth.service';
 import { UsersService } from '../users/users.service';
@@ -10,7 +10,7 @@ import { LoginDto } from './dto/login.dto';
 
 @Controller('auth')
 export class AuthController {
-  constructor(private auth: AuthService, private users: UsersService) {}
+  constructor(private auth: AuthService, private users: UsersService) { }
 
   @Post('register')
   async register(@Body() dto: RegisterDto) {
@@ -34,8 +34,6 @@ export class AuthController {
   @UseGuards(JwtRefreshGuard)
   @Get('refresh')
   refresh(@Res({ passthrough: true }) res: Response) {
-    // req.user đã có từ strategy
-    // Ở môi trường thực tế nên validate thêm blacklist/rotation
     const payload = (res.req as any).user;
     const { access_token, refresh_token } = this.auth.signTokens({ id: payload.sub, email: payload.email, roles: payload.roles } as any);
     res.cookie('refresh_token', refresh_token, {
@@ -46,7 +44,7 @@ export class AuthController {
 
   @UseGuards(JwtAccessGuard)
   @Get('me')
-  me(req: any) {
+  me(@Req() req: any) {
     return req.user;
   }
 
