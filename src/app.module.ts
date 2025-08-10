@@ -10,6 +10,8 @@ import { AuthModule } from './modules/auth/auth.module';
 import { RequestIdMiddleware } from './common/middleware/request-id.middleware';
 import { LoggerMiddleware } from './common/middleware/logger.middleware';
 import { ConfigModule } from '@nestjs/config';
+import { APP_INTERCEPTOR } from '@nestjs/core';
+import { TransformInterceptor } from './common/interceptors/transform.interceptor';
 
 @Module({
   imports: [
@@ -19,7 +21,10 @@ import { ConfigModule } from '@nestjs/config';
     }),
     DatabaseModule, ProductsModule, UsersModule, AuthModule],
   controllers: [AppController],
-  providers: [AppService],
+  providers: [AppService, {
+    provide: APP_INTERCEPTOR,
+    useClass: TransformInterceptor,
+  },],
 })
 export class AppModule {
   configure(consumer: MiddlewareConsumer) {
