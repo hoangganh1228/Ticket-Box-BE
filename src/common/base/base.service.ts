@@ -28,7 +28,7 @@ export class BaseService<T extends ObjectLiteral, ID extends number | string = n
     return updated;
   }
 
-  async remove(id: ID) {
+  async delete(id: ID) {
     await this.repo.delete(id as any);
     return { deleted: true };
   }

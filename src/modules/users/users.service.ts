@@ -23,6 +23,12 @@ export class UsersService extends BaseService<User> {
   }
 
   async update(id: number, dto: Partial<User>) {
+    if (dto.email) {
+      const exists = await this.findByEmail(dto.email);
+      if (exists && exists.id !== id) {
+        throw new BadRequestException('Email already registered');
+      }
+    }
     if (dto.password) dto.password = await bcrypt.hash(dto.password, 10);
     return super.update(id, dto);
   }

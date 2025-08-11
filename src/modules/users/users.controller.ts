@@ -1,5 +1,5 @@
 // src/users/users.controller.ts
-import { Body, Controller, Get, Param, ParseIntPipe, Patch, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, ParseIntPipe, Patch, Post, UseGuards } from '@nestjs/common';
 import { UsersService } from './users.service';
 import { JwtAccessGuard } from '../auth/guards/jwt-access.guard';
 import { RolesGuard } from 'src/common/guards/roles.guard';
@@ -13,25 +13,30 @@ import { ROLE_ENUMS } from 'src/common/constants/roles.constant';
 @Roles(ROLE_ENUMS.ADMIN)
 
 export class UsersController {
-  constructor(private readonly users: UsersService) { }
+  constructor(private readonly usersService: UsersService) { }
 
   @Post()
-  create(@Body() dto: CreateUserDto) {
-    return this.users.create(dto);
+  createUser(@Body() dto: CreateUserDto) {
+    return this.usersService.create(dto);
   }
 
   @Get()
-  findAll() {
-    return this.users.findAll();
+  listUsers() {
+    return this.usersService.findAll();
   }
 
   @Get(':id')
-  findOne(@Param('id', ParseIntPipe) id: number) {
-    return this.users.findById(id);
+  getUserById(@Param('id', ParseIntPipe) id: number) {
+    return this.usersService.findById(id);
   }
 
   @Patch(':id')
-  update(@Param('id', ParseIntPipe) id: number, @Body() dto: UpdateUserDto) {
-    return this.users.update(id, dto);
+  updateUser(@Param('id', ParseIntPipe) id: number, @Body() dto: UpdateUserDto) {
+    return this.usersService.update(id, dto);
+  }
+
+  @Delete(':id')
+  deleteUser(@Param('id', ParseIntPipe) userId: number) {
+    return this.usersService.delete(userId);
   }
 }

@@ -37,7 +37,7 @@ export abstract class BaseController<
   }
 
   @Delete(':id')
-  remove(@Param('id') id: string) {
-    return this.service.remove(id as unknown as ID);
+  delete(@Param('id') id: string) {
+    return this.service.delete(id as unknown as ID);
   }
 }
