@@ -4,7 +4,7 @@ import { FindManyOptions, FindOneOptions, ObjectLiteral } from 'typeorm';
 import { BaseRepository } from './base.repository';
 
 export class BaseService<T extends ObjectLiteral, ID extends number | string = number> {
-  constructor(protected readonly repo: BaseRepository<T>) {}
+  constructor(protected readonly repo: BaseRepository<T>) { }
 
   findAll(options?: FindManyOptions<T>) {
     return this.repo.findAll(options);
@@ -24,7 +24,6 @@ export class BaseService<T extends ObjectLiteral, ID extends number | string = n
   }
 
   async update(id: ID, dto: Partial<T>) {
-    // bảo toàn behavior của BaseRepository.save({...dto, id})
     const updated = await this.repo.update(id as any, dto as any);
     return updated;
   }

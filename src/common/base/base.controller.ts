@@ -14,11 +14,10 @@ export abstract class BaseController<
   T extends ObjectLiteral,
   ID extends number | string = number
 > {
-  constructor(protected readonly service: BaseService<T, ID>) {}
+  constructor(protected readonly service: BaseService<T, ID>) { }
 
   @Get()
   findAll() {
-    // Bạn có thể nhận @Query để map sang FindManyOptions<T> nếu muốn
     return this.service.findAll();
   }
 

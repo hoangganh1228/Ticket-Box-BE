@@ -10,28 +10,26 @@ import { ROLE_ENUMS } from 'src/common/constants/roles.constant';
 
 @Controller('users')
 @UseGuards(JwtAccessGuard, RolesGuard)
+@Roles(ROLE_ENUMS.ADMIN)
+
 export class UsersController {
   constructor(private readonly users: UsersService) { }
 
-  @Roles(ROLE_ENUMS.ADMIN)
   @Post()
   create(@Body() dto: CreateUserDto) {
     return this.users.create(dto);
   }
 
-  @Roles(ROLE_ENUMS.ADMIN)
   @Get()
   findAll() {
     return this.users.findAll();
   }
 
-  @Roles(ROLE_ENUMS.ADMIN)
   @Get(':id')
   findOne(@Param('id', ParseIntPipe) id: number) {
     return this.users.findById(id);
   }
 
-  @Roles(ROLE_ENUMS.ADMIN)
   @Patch(':id')
   update(@Param('id', ParseIntPipe) id: number, @Body() dto: UpdateUserDto) {
     return this.users.update(id, dto);

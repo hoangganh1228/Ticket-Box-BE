@@ -20,15 +20,14 @@ export class AuthController {
 
   @HttpCode(200)
   @Post('login')
-  async login(@Body() dto: LoginDto, @Res({ passthrough: true }) res: Response) {
+  async login(@Body() dto: LoginDto, @Res({ passthrough: true }) res: Response) {         // passthrough: true keep format resoponse if use  res.setHeade/res.cookie/res.status        
     const user = await this.auth.validateUser(dto.email, dto.password);
     const { access_token, refresh_token } = this.auth.signTokens(user);
 
-    // Lưu refresh token vào cookie HttpOnly
     res.cookie('refresh_token', refresh_token, {
       httpOnly: true, secure: false, sameSite: 'lax', maxAge: 7 * 24 * 60 * 60 * 1000,
     });
-    return { access_token };
+    return { access_token, refresh_token };
   }
 
   @UseGuards(JwtRefreshGuard)

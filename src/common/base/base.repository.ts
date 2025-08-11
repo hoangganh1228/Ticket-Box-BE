@@ -8,8 +8,8 @@ import {
 } from 'typeorm';
 
 @Injectable()
-export class BaseRepository<T extends ObjectLiteral> {
-  constructor(protected readonly repository: Repository<T>) {}
+export class BaseRepository<T extends ObjectLiteral> {              // ObjectLiteral present for key-value
+  constructor(protected readonly repository: Repository<T>) { }
 
   findAll(options?: FindManyOptions<T>): Promise<T[]> {
     return this.repository.find(options);

@@ -8,7 +8,7 @@ import { JwtPayload } from './types/jwt-payload';
 
 @Injectable()
 export class AuthService {
-  constructor(private usersService: UsersService, private jwt: JwtService) {}
+  constructor(private usersService: UsersService, private jwt: JwtService) { }
 
   async validateUser(email: string, pass: string): Promise<User> {
     const user = await this.usersService.findByEmail(email);
@@ -21,11 +21,11 @@ export class AuthService {
   signTokens(user: User) {
     const payload: JwtPayload = { sub: user.id, email: user.email, roles: user.roles || [] };
     const access_token = this.jwt.sign(payload, {
-      secret: process.env.JWT_ACCESS_SECRET,
+      secret: process.env.JWT_SECRET,
       expiresIn: process.env.JWT_ACCESS_EXPIRES || '15m',
     });
     const refresh_token = this.jwt.sign(payload, {
-      secret: process.env.JWT_REFRESH_SECRET,
+      secret: process.env.JWT_SECRET,
       expiresIn: process.env.JWT_REFRESH_EXPIRES || '7d',
     });
     return { access_token, refresh_token };

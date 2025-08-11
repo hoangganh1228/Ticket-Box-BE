@@ -9,10 +9,10 @@ export class JwtAccessStrategy extends PassportStrategy(Strategy, 'jwt') {
   constructor(private readonly config: ConfigService) {
     super({
       jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
-      secretOrKey: config.get<string>('JWT_ACCESS_SECRET'),
+      secretOrKey: config.get<string>('JWT_SECRET'),
     });
   }
   validate(payload: JwtPayload) {
-    return payload; // attach vào req.user
+    return payload; // attach to req.user
   }
 }
