@@ -1,4 +1,4 @@
-import { MiddlewareConsumer, Module } from '@nestjs/common';
+import { ClassSerializerInterceptor, MiddlewareConsumer, Module } from '@nestjs/common';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { ProductsModule } from './modules/products/products.module';
@@ -19,12 +19,19 @@ import { TransformInterceptor } from './common/interceptors/transform.intercepto
       isGlobal: true,
       envFilePath: ['.env'], // đảm bảo đúng đường dẫn file .env
     }),
-    DatabaseModule, ProductsModule, UsersModule, AuthModule],
+    DatabaseModule, ProductsModule, UsersModule, AuthModule
+  ],
   controllers: [AppController],
-  providers: [AppService, {
-    provide: APP_INTERCEPTOR,
-    useClass: TransformInterceptor,
-  },],
+  providers: [AppService,
+    {
+      provide: APP_INTERCEPTOR,
+      useClass: TransformInterceptor,
+    },
+    {
+      provide: APP_INTERCEPTOR,
+      useClass: ClassSerializerInterceptor,
+    },
+  ],
 })
 export class AppModule {
   configure(consumer: MiddlewareConsumer) {

@@ -1,5 +1,6 @@
 // src/users/entities/user.entity.ts
 // src/modules/users/entities/user.entity.ts
+import { Exclude } from 'class-transformer';
 import { BaseEntity } from '../../../common/base/base.entity';
 
 import { Column, Entity } from 'typeorm';
@@ -12,6 +13,7 @@ export class User extends BaseEntity {
   email: string;
 
   @Column()
+  @Exclude()
   password: string;
 
   @Column('simple-array', { nullable: true })
