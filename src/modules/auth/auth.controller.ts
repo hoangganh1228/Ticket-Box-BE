@@ -4,9 +4,9 @@ import { Response } from 'express';
 import { AuthService } from './auth.service';
 import { UsersService } from '../users/users.service';
 import { JwtAccessGuard } from './guards/jwt-access.guard';
-import { JwtRefreshGuard } from './guards/jwt-refresh.guard';
 import { RegisterDto } from './dto/register.dto';
 import { LoginDto } from './dto/login.dto';
+import { JwtRefreshGuard } from './guards/jwt-refresh.guard';
 
 @Controller('auth')
 export class AuthController {
@@ -31,9 +31,9 @@ export class AuthController {
   }
 
   @UseGuards(JwtRefreshGuard)
-  @Get('refresh')
-  refresh(@Res({ passthrough: true }) res: Response) {
-    const payload = (res.req as any).user;
+  @Post('refresh')
+  refresh(@Req() req: any, @Res({ passthrough: true }) res: Response) {
+    const payload = req.user;
     const { access_token, refresh_token } = this.auth.signTokens({ id: payload.sub, email: payload.email, roles: payload.roles } as any);
     res.cookie('refresh_token', refresh_token, {
       httpOnly: true, secure: false, sameSite: 'lax', maxAge: 7 * 24 * 60 * 60 * 1000,

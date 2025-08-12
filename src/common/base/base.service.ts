@@ -10,7 +10,7 @@ export class BaseService<T extends ObjectLiteral, ID extends number | string = n
     return this.repo.findAll(options);
   }
 
-  async findById(id: ID, options?: Omit<FindOneOptions<T>, 'where'>) {
+  async findById(id: ID, options?: Omit<FindOneOptions<T>, 'where'>) {              // you can pass everything that findOne accept include: elations, select, withDeleted, loadRelationIds, cache, lock,...but exclude where
     const item = await this.repo.findOne({
       ...(options || {}),
       where: { id } as any,

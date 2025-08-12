@@ -12,6 +12,6 @@ export function buildTypeOrmOptions(): DataSourceOptions {
     entities: [join(__dirname, '..', '**', '*.entity.{ts,js}')],
     migrations: [join(__dirname, 'migrations', '*.{ts,js}')],
     migrationsTableName: 'migrations',
-    synchronize: true,
+    synchronize: false,
   };
 }
