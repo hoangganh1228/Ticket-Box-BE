@@ -25,11 +25,6 @@ export class CreateEventDto {
   @MaxLength(250)
   banner: string;
 
-  @IsOptional()
-  @IsString()
-  @MaxLength(50)
-  slug?: string;
-
   @IsIn(['offline', 'online'])
   type: 'offline' | 'online';
 

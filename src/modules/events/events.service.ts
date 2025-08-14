@@ -4,7 +4,7 @@ import { UpdateEventDto } from './dto/update-event.dto';
 import { BaseService } from 'src/common/base/base.service';
 import { Events } from 'src/database/entities/Events';
 import { EventsRepository } from './events.repository';
-import slugify from 'slugify';
+import { generateUniqueSlug } from 'src/common/utils';
 
 @Injectable()
 export class EventsService extends BaseService<Events> {
@@ -13,15 +13,15 @@ export class EventsService extends BaseService<Events> {
   }
 
   async createWithOwner(userId: number, dto: CreateEventDto) {
-    // Generate slug if not provided
-    let slug = dto.slug || slugify(dto.name, { lower: true, strict: true });
-    
-    let counter = 1;
-    let originalSlug = slug;
-    while (await this.eventsRepo.findBySlug(slug)) {
-      slug = `${originalSlug}-${counter}`;
-      counter++;
-    }
+    // Generate unique slug using utility function
+    const slug = await generateUniqueSlug(
+      dto.name,
+      async (slug) => {
+        const event = await this.eventsRepo.findBySlug(slug);
+        return !!event; // Convert to boolean
+      },
+      { lower: true, strict: true }
+    );
     
     return this.create({
       ...dto,
@@ -49,7 +49,7 @@ export class EventsService extends BaseService<Events> {
     return this.eventsRepo.update(event.id, updateEventDto as Partial<Events>); 
   }
 
-  async removeBySlug(slug: string) {
+  async deleteBySlug(slug: string) {
     const event = await this.findBySlug(slug);
     if(!event) throw new NotFoundException(`Event with slug "${slug}" not found`);
     return this.eventsRepo.delete(event.id);

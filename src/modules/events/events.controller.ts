@@ -8,7 +8,7 @@ import { JwtAccessGuard } from '../auth/guards/jwt-access.guard';
 export class EventsController {
   constructor(private readonly eventsService: EventsService) {}
 
-  @UseGuards(JwtAccessGuard)
+  // @UseGuards(JwtAccessGuard)
   @Post()
   create(@Req() req: any, @Body() createEventDto: CreateEventDto) {
     return this.eventsService.createWithOwner(req.user.sub, createEventDto);
@@ -34,6 +34,6 @@ export class EventsController {
 
   @Delete(':slug')
   remove(@Param('slug') slug: string) {
-    return this.eventsService.removeBySlug(slug);
+    return this.eventsService.deleteBySlug(slug);
   }
 }

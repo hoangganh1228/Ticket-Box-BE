@@ -16,6 +16,8 @@ import { TransformInterceptor } from './common/interceptors/transform.intercepto
 import { CategoriesModule } from './modules/categories/categories.module';
 import { EventsModule } from './modules/events/events.module';
 import { RolesModule } from './modules/roles/roles.module';
+import { ShowsModule } from './modules/shows/shows.module';
+import { TicketsModule } from './modules/tickets/tickets.module';
 
 @Module({
   imports: [
@@ -29,6 +31,8 @@ import { RolesModule } from './modules/roles/roles.module';
     CategoriesModule,
     EventsModule,
     RolesModule,
+    ShowsModule,
+    TicketsModule,
   ],
   controllers: [AppController],
   providers: [
