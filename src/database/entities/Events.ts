@@ -38,16 +38,20 @@ export class Events {
 
   @Column({ type: 'enum', enum: ['offline', 'online'] })
   type: 'offline' | 'online';
+
   @Column({
     type: 'enum',
     enum: ApprovalStatus,
     default: ApprovalStatus.PENDING,
   })
   status: ApprovalStatus;
+
   @Column({ type: 'datetime', nullable: true })
   start_time: Date;
+
   @Column({ type: 'datetime', nullable: true })
   end_time: Date;
+
   @Column({ length: 255, nullable: true })
   name_address: string;
 

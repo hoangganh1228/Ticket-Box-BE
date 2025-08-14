@@ -14,7 +14,7 @@ export class AuthController {
 
   @Post('register')
   async register(@Body() dto: RegisterDto) {
-    const user = await this.users.create({ email: dto.email, password: dto.password, roles: ['user'] });
+    const user = await this.users.create({ email: dto.email, password: dto.password });
     return { id: user.id, email: user.email };
   }
 
