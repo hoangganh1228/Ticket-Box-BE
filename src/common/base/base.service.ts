@@ -3,14 +3,18 @@ import { NotFoundException } from '@nestjs/common';
 import { FindManyOptions, FindOneOptions, ObjectLiteral } from 'typeorm';
 import { BaseRepository } from './base.repository';
 
-export class BaseService<T extends ObjectLiteral, ID extends number | string = number> {
-  constructor(protected readonly repo: BaseRepository<T>) { }
+export class BaseService<
+  T extends ObjectLiteral,
+  ID extends number | string = number,
+> {
+  constructor(protected readonly repo: BaseRepository<T>) {}
 
   findAll(options?: FindManyOptions<T>) {
     return this.repo.findAll(options);
   }
 
-  async findById(id: ID, options?: Omit<FindOneOptions<T>, 'where'>) {              // you can pass everything that findOne accept include: elations, select, withDeleted, loadRelationIds, cache, lock,...but exclude where
+  async findById(id: ID, options?: Omit<FindOneOptions<T>, 'where'>) {
+    // you can pass everything that findOne accept include: elations, select, withDeleted, loadRelationIds, cache, lock,...but exclude where
     const item = await this.repo.findOne({
       ...(options || {}),
       where: { id } as any,

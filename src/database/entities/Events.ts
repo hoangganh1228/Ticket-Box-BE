@@ -78,6 +78,12 @@ export class Events {
   @Column({ length: 255, nullable: true })
   org_thumbnail: string;
 
+  @Column({ type: 'boolean', default: false })
+  is_special: boolean;
+
+  @Column({ type: 'boolean', default: false })
+  is_trending: boolean;
+
   @Column({ type: 'timestamp', default: () => 'CURRENT_TIMESTAMP' })
   created_at: Date;
 

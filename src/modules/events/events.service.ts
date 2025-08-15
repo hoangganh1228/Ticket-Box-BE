@@ -1,26 +1,15 @@
 import { Injectable } from '@nestjs/common';
-import { CreateEventDto } from './dto/create-event.dto';
-import { UpdateEventDto } from './dto/update-event.dto';
+import { BaseService } from 'src/common/base/base.service';
+import { Events } from 'src/database/entities/Events';
+import { EventRepository } from './events.repo';
 
 @Injectable()
-export class EventsService {
-  create(createEventDto: CreateEventDto) {
-    return 'This action adds a new event';
+export class EventsService extends BaseService<Events> {
+  constructor(private readonly eventRepository: EventRepository) {
+    super(eventRepository);
   }
 
-  findAll() {
-    return `This action returns all events`;
-  }
-
-  findOne(id: number) {
-    return `This action returns a #${id} event`;
-  }
-
-  update(id: number, updateEventDto: UpdateEventDto) {
-    return `This action updates a #${id} event`;
-  }
-
-  remove(id: number) {
-    return `This action removes a #${id} event`;
+  async getEvents() {
+    return this.eventRepository.getEvents();
   }
 }

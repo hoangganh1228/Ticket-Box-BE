@@ -1,20 +1,13 @@
 // src/common/base.controller.ts
-import {
-  Body,
-  Delete,
-  Get,
-  Param,
-  Patch,
-  Post,
-} from '@nestjs/common';
+import { Body, Delete, Get, Param, Patch, Post } from '@nestjs/common';
 import { ObjectLiteral } from 'typeorm';
 import { BaseService } from './base.service';
 
-export abstract class BaseController<
+export class BaseController<
   T extends ObjectLiteral,
-  ID extends number | string = number
+  ID extends number | string = number,
 > {
-  constructor(protected readonly service: BaseService<T, ID>) { }
+  constructor(protected readonly service: BaseService<T, ID>) {}
 
   @Get()
   findAll() {
