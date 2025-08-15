@@ -114,33 +114,45 @@ export class ShowsService {
     });
   }
 
-  async update(eventId: number, updateShowDto: UpdateShowDto): Promise<Shows | null> {
+  async update(eventId: number, updateShowDto: UpdateShowDto[]): Promise<Shows[] | null> {
     const queryRunner = this.dataSource.createQueryRunner();
     await queryRunner.connect();
     await queryRunner.startTransaction();
   
     try {
-      // 1. Update show - chỉ lấy những field cần thiết
-      const showUpdateData = {
-        time_start: updateShowDto.start_time,
-        time_end: updateShowDto.end_time,
-      };
-      
-      await queryRunner.manager.update(Shows, updateShowDto.id, showUpdateData);
+      const updatedShows: Shows[] = [];
   
-      // 2. Update tickets
-      if (updateShowDto.ticketTypes) {
-        for (const ticketDto of updateShowDto.ticketTypes) {
-          if (ticketDto.id) {
-            const { id: ticketId, ...ticketUpdateData } = ticketDto;
-            await queryRunner.manager.update(Tickets, ticketId, ticketUpdateData);
+      for (const showDto of updateShowDto) {
+        if (!showDto.id) {
+          throw new Error('Show ID is required for update');
+        }
+        const showUpdateData = {
+          time_start: showDto.start_time,
+          time_end: showDto.end_time,
+        };
+        
+        await queryRunner.manager.update(Shows, showDto.id, showUpdateData);
+  
+        // 2. Update tickets
+        if (showDto.ticketTypes) {
+          for (const ticketDto of showDto.ticketTypes) {
+            if (ticketDto.id) {
+              const { id: ticketId, ...ticketUpdateData } = ticketDto;
+              await queryRunner.manager.update(Tickets, ticketId, ticketUpdateData);
+            }
           }
+        }
+  
+        // Lấy show đã update để trả về
+        const updatedShow = await this.findOneWithTickets(showDto.id);
+        if (updatedShow) {
+          updatedShows.push(updatedShow);
         }
       }
   
       await queryRunner.commitTransaction();
   
-      return this.findOneWithTickets(eventId);
+      return updatedShows;
   
     } catch (error) {
       await queryRunner.rollbackTransaction();

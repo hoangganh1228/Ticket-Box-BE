@@ -40,7 +40,7 @@ export class ShowsController {
   @Patch(':eventId/showings')
   update(
     @Param('eventId', ParseIntPipe) eventId: number,
-    @Body() updateShowDto: UpdateShowDto,
+    @Body() updateShowDto: UpdateShowDto[],
   ) {
     return this.showsService.update(eventId, updateShowDto);
   }
