@@ -19,7 +19,7 @@ export class ShowsController {
   @Post(':eventId/showings')
   create(
     @Param('eventId', ParseIntPipe) eventId: number,
-    @Body() createShowDto: CreateShowWithTicketsDto,
+    @Body() createShowDto: CreateShowWithTicketsDto[],
   ) {
     return this.showsService.create(eventId, createShowDto);
   }
