@@ -1,36 +1,171 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { DataSource, Repository } from 'typeorm';
 import { Shows } from 'src/database/entities/Shows';
-import { CreateShowDto } from './dto/create-show.dto';
 import { UpdateShowDto } from './dto/update-show.dto';
+import { TicketsService } from '../tickets/tickets.service';
+import { ShowsRepository } from './shows.repository';
+import { Tickets } from 'src/database/entities/Tickets';
+import { generateUniqueSlug } from 'src/common/utils';
+import { CreateShowWithTicketsDto } from './dto/create-show.dto';
 
 @Injectable()
 export class ShowsService {
   constructor(
-    @InjectRepository(Shows)
-    private readonly showsRepository: Repository<Shows>,
+    private readonly showsRepository: ShowsRepository,
+    private readonly ticketsService: TicketsService, // Sửa tên biến
+    private readonly dataSource: DataSource
   ) {}
 
-  async create(createShowDto: CreateShowDto): Promise<Shows> {
-    const show = this.showsRepository.create(createShowDto);
-    return this.showsRepository.save(show);
+  // async create(eventId: number, createShowDto: CreateShowDto | CreateShowWithTicketsDto): Promise<Shows> {
+  //   // Check if it's a request with tickets
+  //   if ('ticketTypes' in createShowDto) {
+  //     return this.createShowWithTickets(eventId, createShowDto as CreateShowWithTicketsDto);
+  //   } else {
+  //     // Single show creation
+  //     const show = this.showsRepository.create({
+  //       ...createShowDto,
+  //       event_id: eventId,
+  //     });
+  //     return show;
+  //   }
+  // }
+
+  async create(eventId: number, showDto: CreateShowWithTicketsDto): Promise<Shows | null> {
+    const queryRunner = this.dataSource.createQueryRunner();
+    await queryRunner.connect();
+    await queryRunner.startTransaction();
+
+    try {
+      
+      const show = {
+        event_id: eventId,
+        time_start: showDto.start_time,
+        time_end: showDto.end_time,
+      };
+      
+      const savedShow = await queryRunner.manager.save(Shows, show);
+
+      for (const ticketDto of showDto.ticketTypes) {
+        const timestamp = Date.now();
+        const slug = `${ticketDto.name.toLowerCase().replace(/[^a-z0-9]/g, '-')}-${timestamp}`;
+
+        const createTicketDto = {
+          name: ticketDto.name,
+          price: ticketDto.price,
+          total_ticket: ticketDto.total_ticket,
+          min_ticket: ticketDto.min_ticket || 1,
+          max_ticket: ticketDto.max_ticket || 10,
+          description: ticketDto.description,
+          thumbnail: ticketDto.thumbnail,
+          is_free: ticketDto.is_free || false,
+          show_id: savedShow.id,
+          slug,
+        };
+
+        await queryRunner.manager.save(Tickets, createTicketDto);
+      }
+
+      // 3. Commit transaction
+      await queryRunner.commitTransaction();
+
+      // 4. Return the created show with its tickets
+      return this.findOneWithTickets(savedShow.id);
+
+    } catch (error) {
+      // Rollback if any error occurs
+      await queryRunner.rollbackTransaction();
+      throw error;
+    } finally {
+      await queryRunner.release();
+    }
   }
 
-  async findAll(): Promise<Shows[]> {
-    return this.showsRepository.find();
+  // async findAll(): Promise<Shows[]> {
+  //   return this.showsRepository.find();
+  // }
+
+  async findAllByEvent(eventId: number): Promise<Shows[]> {
+    return this.showsRepository.findAllByEvent(eventId);
   }
 
   async findOne(id: number): Promise<Shows | null> {
     return this.showsRepository.findOne({ where: { id } });
   }
 
-  async update(id: number, updateShowDto: UpdateShowDto): Promise<Shows | null> {
-    await this.showsRepository.update(id, updateShowDto);
-    return this.findOne(id);
+  async findOneWithTickets(id: number): Promise<Shows | null> {
+    return this.showsRepository.findOne({
+      where: { id },
+      relations: ['tickets'],
+    });
   }
 
-  async remove(id: number): Promise<void> {
-    await this.showsRepository.delete(id);
+  async update(eventId: number, updateShowDto: UpdateShowDto): Promise<Shows | null> {
+    const queryRunner = this.dataSource.createQueryRunner();
+    await queryRunner.connect();
+    await queryRunner.startTransaction();
+  
+    try {
+      // 1. Update show - chỉ lấy những field cần thiết
+      const showUpdateData = {
+        time_start: updateShowDto.start_time,
+        time_end: updateShowDto.end_time,
+      };
+      
+      await queryRunner.manager.update(Shows, updateShowDto.id, showUpdateData);
+  
+      // 2. Update tickets
+      if (updateShowDto.ticketTypes) {
+        for (const ticketDto of updateShowDto.ticketTypes) {
+          if (ticketDto.id) {
+            const { id: ticketId, ...ticketUpdateData } = ticketDto;
+            await queryRunner.manager.update(Tickets, ticketId, ticketUpdateData);
+          }
+        }
+      }
+  
+      await queryRunner.commitTransaction();
+  
+      return this.findOneWithTickets(eventId);
+  
+    } catch (error) {
+      await queryRunner.rollbackTransaction();
+      throw error;
+    } finally {
+      await queryRunner.release();
+    }
   }
+
+  // async findOneByEvent(eventId: number, id: number): Promise<Shows | null> {
+  //   const show = await this.showsRepository.findOne({ 
+  //     where: { id, event_id: eventId } 
+  //   });
+  //   if (!show) {
+  //     throw new NotFoundException(`Show with ID ${id} not found for event ${eventId}`);
+  //   }
+  //   return show;
+  // }
+
+
+
+  // async updateByEvent(eventId: number, id: number, updateShowDto: UpdateShowDto): Promise<Shows | null> {
+  //   const show = await this.findOneByEvent(eventId, id);
+  //   if (!show) {
+  //     throw new NotFoundException(`Show with ID ${id} not found for event ${eventId}`);
+  //   }
+  //   await this.showsRepository.update(id, updateShowDto);
+  //   return this.findOneByEvent(eventId, id);
+  // }
+
+  // async remove(id: number): Promise<void> {
+  //   await this.showsRepository.delete(id);
+  // }
+
+  // async removeByEvent(eventId: number, id: number): Promise<void> {
+  //   const show = await this.findOneByEvent(eventId, id);
+  //   if (!show) {
+  //     throw new NotFoundException(`Show with ID ${id} not found for event ${eventId}`);
+  //   }
+  //   await this.showsRepository.delete(id);
+  // }
 }

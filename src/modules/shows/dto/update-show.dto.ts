@@ -1,4 +1,4 @@
 import { PartialType } from '@nestjs/mapped-types';
-import { CreateShowDto } from './create-show.dto';
+import { CreateShowWithTicketsDto } from './create-show.dto';
 
-export class UpdateShowDto extends PartialType(CreateShowDto) {}
+export class UpdateShowDto extends PartialType(CreateShowWithTicketsDto) {}

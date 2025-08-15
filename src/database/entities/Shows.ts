@@ -8,12 +8,10 @@ import {
 } from 'typeorm';
 import { Events } from './Events';
 import { Tickets } from './Tickets';
+import { BaseEntity } from 'src/common/base/base.entity';
 
 @Entity('shows')
-export class Shows {
-  @PrimaryGeneratedColumn()
-  id: number;
-
+export class Shows extends BaseEntity {
   @Column()
   event_id: number;
 
@@ -22,12 +20,6 @@ export class Shows {
 
   @Column({ type: 'timestamp', nullable: true })
   time_end: Date;
-
-  @Column({ type: 'timestamp', default: () => 'CURRENT_TIMESTAMP' })
-  created_at: Date;
-
-  @Column({ type: 'timestamp', default: () => 'CURRENT_TIMESTAMP' })
-  updated_at: Date;
 
   @ManyToOne(() => Events, (event) => event.shows)
   @JoinColumn({ name: 'event_id' })

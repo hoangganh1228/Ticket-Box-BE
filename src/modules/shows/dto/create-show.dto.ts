@@ -1,13 +1,70 @@
-import { IsNumber, IsDateString, IsOptional } from 'class-validator';
+import { IsDateString, IsOptional, IsArray, ValidateNested, IsString, IsNumber, IsBoolean, Min, Max, MaxLength, IsUrl } from 'class-validator';
+import { Type } from 'class-transformer';
 
-export class CreateShowDto {
+export class CreateTicketTypeDto {
+  @IsOptional()
   @IsNumber()
-  event_id: number;
+  id?: number;
 
-  @IsDateString()
-  time_start: string;
+  @IsNumber()
+  @Min(0)
+  price: number;
+
+  @IsOptional()
+  @IsBoolean()
+  is_free?: boolean;
+
+  @IsOptional()
+  @IsNumber()
+  @Min(1)
+  max_ticket?: number;
+
+  @IsOptional()
+  @IsNumber()
+  @Min(1)
+  min_ticket?: number;
+
+  @IsNumber()
+  @Min(1)
+  total_ticket: number;
+
+  @IsString()
+  @MaxLength(120)
+  name: string;
 
   @IsOptional()
   @IsDateString()
-  time_end?: string;
+  start_time?: string;
+
+  @IsOptional()
+  @IsDateString()
+  end_time?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(250)
+  description?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(250)
+  thumbnail?: string;
+}
+
+export class CreateShowWithTicketsDto {
+  @IsOptional()
+  @IsNumber()
+  id?: number;
+
+  @IsDateString()
+  start_time: string;
+
+  @IsOptional()
+  @IsDateString()
+  end_time?: string;
+
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => CreateTicketTypeDto)
+  ticketTypes: CreateTicketTypeDto[];
 }

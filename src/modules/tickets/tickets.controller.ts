@@ -21,43 +21,43 @@ export class TicketsController {
     return this.ticketsService.create(createTicketDto);
   }
 
-  @Get()
-  findAll() {
-    return this.ticketsService.findAll();
-  }
+  // @Get()
+  // findAll() {
+  //   return this.ticketsService.findAll();
+  // }
 
-  @Get('free')
-  findFreeTickets() {
-    return this.ticketsService.findFreeTickets();
-  }
+  // @Get('free')
+  // findFreeTickets() {
+  //   return this.ticketsService.findFreeTickets();
+  // }
 
-  @Get('paid')
-  findPaidTickets() {
-    return this.ticketsService.findPaidTickets();
-  }
+  // @Get('paid')
+  // findPaidTickets() {
+  //   return this.ticketsService.findPaidTickets();
+  // }
 
-  @Get('show/:showId')
-  findByShowId(@Param('showId') showId: string) {
-    return this.ticketsService.findByShowId(+showId);
-  }
+  // @Get('show/:showId')
+  // findByShowId(@Param('showId') showId: string) {
+  //   return this.ticketsService.findByShowId(+showId);
+  // }
 
-  @Get(':id')
-  findOne(@Param('id') id: string) {
-    return this.ticketsService.findOne(+id);
-  }
+  // @Get(':id')
+  // findOne(@Param('id') id: string) {
+  //   return this.ticketsService.findOne(+id);
+  // }
 
-  @Get('slug/:slug')
-  findBySlug(@Param('slug') slug: string) {
-    return this.ticketsService.findBySlug(slug);
-  }
+  // @Get('slug/:slug')
+  // findBySlug(@Param('slug') slug: string) {
+  //   return this.ticketsService.findBySlug(slug);
+  // }
 
-  @Patch(':id')
-  update(@Param('id') id: string, @Body() updateTicketDto: UpdateTicketDto) {
-    return this.ticketsService.update(+id, updateTicketDto);
-  }
+  // @Patch(':id')
+  // update(@Param('id') id: string, @Body() updateTicketDto: UpdateTicketDto) {
+  //   return this.ticketsService.update(+id, updateTicketDto);
+  // }
 
-  @Delete(':id')
-  remove(@Param('id') id: string) {
-    return this.ticketsService.delete(+id);
-  }
+  // @Delete(':id')
+  // remove(@Param('id') id: string) {
+  //   return this.ticketsService.delete(+id);
+  // }
 }

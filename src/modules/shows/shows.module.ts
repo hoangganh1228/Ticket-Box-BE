@@ -3,11 +3,13 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { ShowsController } from './shows.controller';
 import { ShowsService } from './shows.service';
 import { Shows } from 'src/database/entities/Shows';
+import { TicketsModule } from '../tickets/tickets.module';
+import { ShowsRepository } from './shows.repository';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([Shows])],
+  imports: [TypeOrmModule.forFeature([Shows]), TicketsModule],
   controllers: [ShowsController],
-  providers: [ShowsService],
+  providers: [ShowsService, ShowsRepository],
   exports: [ShowsService],
 })
 export class ShowsModule {}
