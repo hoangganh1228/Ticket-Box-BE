@@ -45,11 +45,11 @@ export class ShowsController {
     return this.showsService.update(eventId, updateShowDto);
   }
 
-  // @Delete(':eventId/showings/:id')
-  // remove(
-  //   @Param('eventId', ParseIntPipe) eventId: number,
-  //   @Param('id', ParseIntPipe) id: number,
-  // ) {
-  //   return this.showsService.removeByEvent(eventId, id);
-  // }
+  @Delete(':eventId/showings/:id')
+  remove(
+    @Param('eventId', ParseIntPipe) eventId: number,
+    @Param('id', ParseIntPipe) id: number,
+  ) {
+    return this.showsService.delete(eventId, id);
+  }
 }

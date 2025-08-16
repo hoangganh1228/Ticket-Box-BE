@@ -34,11 +34,11 @@ export class CreateTicketTypeDto {
 
   @IsOptional()
   @IsDateString()
-  start_time?: string;
+  start_time: string;
 
   @IsOptional()
   @IsDateString()
-  end_time?: string;
+  end_time: string;
 
   @IsOptional()
   @IsString()
@@ -61,7 +61,7 @@ export class CreateShowWithTicketsDto {
 
   @IsOptional()
   @IsDateString()
-  end_time?: string;
+  end_time: string;
 
   @IsArray()
   @ValidateNested({ each: true })

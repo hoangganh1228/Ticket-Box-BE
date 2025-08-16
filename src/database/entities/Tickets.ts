@@ -48,7 +48,7 @@ export class Tickets {
   @Column({ type: 'timestamp', default: () => 'CURRENT_TIMESTAMP' })
   updated_at: Date;
 
-  @ManyToOne(() => Shows, (show) => show.tickets)
+  @ManyToOne(() => Shows, (show) => show.tickets, { onDelete: 'CASCADE' })
   @JoinColumn({ name: 'show_id' })
   show: Shows;
 }

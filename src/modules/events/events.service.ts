@@ -4,7 +4,7 @@ import { UpdateEventDto } from './dto/update-event.dto';
 import { BaseService } from 'src/common/base/base.service';
 import { Events } from 'src/database/entities/Events';
 import { EventsRepository } from './events.repository';
-import { generateUniqueSlug } from 'src/common/utils';
+import { generateUniqueSlug } from 'src/common/utils/slug.util';
 
 @Injectable()
 export class EventsService extends BaseService<Events> {

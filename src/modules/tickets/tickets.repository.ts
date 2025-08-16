@@ -9,24 +9,4 @@ export class TicketsRepository extends BaseRepository<Tickets> {
   constructor(@InjectRepository(Tickets) repo: Repository<Tickets>) {
     super(repo);
   }
-
-  async findBySlug(slug: string): Promise<Tickets | null> {
-    return this.findOne({ where: { slug } });
-  }
-
-  async findByShowId(showId: number): Promise<Tickets[]> {
-    return this.findAll({ where: { show_id: showId } });
-  }
-
-  async findByName(name: string): Promise<Tickets | null> {
-    return this.findOne({ where: { name } });
-  }
-
-  async findFreeTickets(): Promise<Tickets[]> {
-    return this.findAll({ where: { is_free: true } });
-  }
-
-  async findPaidTickets(): Promise<Tickets[]> {
-    return this.findAll({ where: { is_free: false } });
-  }
 }

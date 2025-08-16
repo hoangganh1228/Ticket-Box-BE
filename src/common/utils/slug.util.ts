@@ -54,12 +54,6 @@ export async function generateUniqueSlug(
   return slug;
 }
 
-/**
- * Simple slug generation without uniqueness check
- * @param text - The text to convert to slug
- * @param options - Slug generation options
- * @returns string - Generated slug
- */
 export function generateSlug(
   text: string,
   options: {
