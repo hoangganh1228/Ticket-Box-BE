@@ -32,11 +32,9 @@ export class CreateTicketTypeDto {
   @MaxLength(120)
   name: string;
 
-  @IsOptional()
   @IsDateString()
   start_time: string;
 
-  @IsOptional()
   @IsDateString()
   end_time: string;
 
@@ -59,7 +57,6 @@ export class CreateShowWithTicketsDto {
   @IsDateString()
   start_time: string;
 
-  @IsOptional()
   @IsDateString()
   end_time: string;
 

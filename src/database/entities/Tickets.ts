@@ -39,6 +39,12 @@ export class Tickets {
   @Column({ length: 50, unique: true, nullable: true })
   slug: string;
 
+  @Column({ type: 'datetime', nullable: true })
+  start_time: Date;
+
+  @Column({ type: 'datetime', nullable: true })
+  end_time: Date;
+
   @Column({ type: 'bool', nullable: true })
   is_free: boolean;
 

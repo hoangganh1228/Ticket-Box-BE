@@ -3,12 +3,20 @@ import { CreateEventDto } from './dto/create-event.dto';
 import { UpdateEventDto } from './dto/update-event.dto';
 import { BaseService } from 'src/common/base/base.service';
 import { Events } from 'src/database/entities/Events';
-import { EventsRepository } from './events.repository';
+import { EventsRepository } from './repositories/events.repository';
 import { generateUniqueSlug } from 'src/common/utils/slug.util';
+import { SettingsRepository } from './repositories/settings.repository';
+import { CreateSettingDto } from './dto/create-setting.dto';
+import { CreatePaymentEventDto } from './dto/create-payment.dto';
+import { PaymentEventRepository } from './repositories/payment-event.repository';
 
 @Injectable()
 export class EventsService extends BaseService<Events> {
-  constructor(private readonly eventsRepo: EventsRepository) {
+  constructor(
+    private readonly eventsRepo: EventsRepository,
+    private readonly settingRepo: SettingsRepository,
+    private readonly paymentRepo: PaymentEventRepository
+  ) {
     super(eventsRepo);
   }
 
@@ -62,5 +70,55 @@ export class EventsService extends BaseService<Events> {
 
   async remove(id: number) {
     return super.delete(id);
+  }
+
+  async createSetting(eventId: number, dto: CreateSettingDto) {
+    await this.eventsRepo.findById(eventId);
+  
+    const existingSetting = await this.settingRepo.findOne({ 
+      where: { event_id: eventId } 
+    });
+  
+    if (existingSetting) {
+      await this.settingRepo.update(existingSetting.id, {
+        ...dto,
+        event_id: eventId,
+        updated_at: new Date()
+      });
+      
+      return this.settingRepo.findOne({ 
+        where: { id: existingSetting.id } 
+      });
+    } else {
+      return this.settingRepo.create({ 
+        ...dto, 
+        event_id: eventId 
+      });
+    }
+  }
+
+  async createPaymentInfo(eventId: number, dto: CreatePaymentEventDto) {
+    await this.eventsRepo.findById(eventId);
+  
+    const existingPayment = await this.paymentRepo.findOne({ 
+      where: { event_id: eventId } 
+    });
+  
+    if (existingPayment) {
+      await this.paymentRepo.update(existingPayment.id, {
+        ...dto,
+        event_id: eventId,
+        updated_at: new Date()
+      });
+      
+      return this.paymentRepo.findOne({ 
+        where: { id: existingPayment.id } 
+      });
+    } else {
+      return this.paymentRepo.create({ 
+        ...dto, 
+        event_id: eventId 
+      });
+    }
   }
 }
