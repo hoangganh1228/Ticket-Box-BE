@@ -1,12 +1,38 @@
-import { Controller, Get } from '@nestjs/common';
+import { Controller, Get, Query } from '@nestjs/common';
 import { EventsService } from './events.service';
 
 @Controller('events')
 export class EventsController {
   constructor(private readonly eventsService: EventsService) {}
 
+  //danh sách event theo danh mục
   @Get('discovery/categories')
-  getEvents(){
+  getEvents() {
     return this.eventsService.getEvents();
+  }
+
+  //event theo tháng , tuần
+  @Get('recommended-events')
+  getEventsByWeekOrByMonth(
+    @Query('at') at: string,
+    @Query('from') from: string,
+    @Query('to') to: string,
+  ) {
+    return this.eventsService.getEventsByWeekOrByMonth(at, from, to);
+  }
+
+  //banner
+  @Get('discovery/banners')
+  getEventsBanner() {
+    return this.eventsService.getEventsBanner();
+  }
+
+  @Get('search')
+  searchEvents(
+    @Query('q') q: string,
+    @Query('page') page = '1',
+    @Query('limit') limit = '20',
+  ) {
+    return this.eventsService.searchEvents(q, Number(page), Number(limit));
   }
 }

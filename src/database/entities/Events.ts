@@ -84,6 +84,9 @@ export class Events {
   @Column({ type: 'boolean', default: false })
   is_trending: boolean;
 
+  @Column({ length: 250, nullable: true })
+  videoUrl: string;
+
   @Column({ type: 'timestamp', default: () => 'CURRENT_TIMESTAMP' })
   created_at: Date;
 

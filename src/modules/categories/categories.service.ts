@@ -8,4 +8,8 @@ export class CategoriesService extends BaseService<Categories> {
   constructor(private categoryRepo: CategoryRepository) {
     super(categoryRepo);
   }
+
+  async getCategories(): Promise<Categories[]> {
+    return this.categoryRepo.getCategories();
+  }
 }
