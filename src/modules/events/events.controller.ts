@@ -3,7 +3,7 @@ import { EventsService } from './events.service';
 
 @Controller('events')
 export class EventsController {
-  constructor(private readonly eventsService: EventsService) {}
+  constructor(private readonly eventsService: EventsService) { }
 
   //danh sách event theo danh mục
   @Get('discovery/categories')

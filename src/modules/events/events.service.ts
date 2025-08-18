@@ -2,7 +2,6 @@ import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
 import { BaseService } from 'src/common/base/base.service';
 import { Events } from 'src/database/entities/Events';
 import { EventRepository } from './events.repo';
-import { stringify } from 'querystring';
 
 @Injectable()
 export class EventsService extends BaseService<Events> {
@@ -42,6 +41,6 @@ export class EventsService extends BaseService<Events> {
 
     const skip = (page - 1) * limit;
 
-    return this.eventRepository.searchEvents(q,page,limit,skip);
+    return this.eventRepository.searchEvents(q, page, limit, skip);
   }
 }
