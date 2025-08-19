@@ -4,6 +4,7 @@ import { BaseRepository } from 'src/common/base/base.repository';
 import { Events } from 'src/database/entities/Events';
 import { ILike, Repository } from 'typeorm';
 import { CategoryRepository } from '../categories/category.repo';
+import { CategoryResponse } from 'src/common/interface/category-event-res.interface';
 
 @Injectable()
 export class EventRepository extends BaseRepository<Events> {
@@ -66,18 +67,84 @@ export class EventRepository extends BaseRepository<Events> {
     return formattedTreddingEvents;
   }
 
-  async getEvents() {
-    const specialEvents = await this.getEventSpecial();
-    const trenddingEvents = await this.getEventTrendding();
-    const categoryEvents = await this.categoryRepo.getEventsByCategoryIds([
-      1, 2, 4,
-    ]);
+  private async getEventBigCates() {
+    const events = await this.eventRepo
+      .createQueryBuilder('event')
+      .innerJoinAndSelect('event.category', 'category')
+      .innerJoinAndSelect('event.settings', 'setting')
+      .innerJoinAndSelect(
+        'event.shows',
+        'show',
+        `show.time_start = (
+        SELECT s.time_start
+        FROM shows s
+        WHERE s.event_id = event.id
+          AND s.time_start > NOW()
+        ORDER BY s.time_start ASC
+        LIMIT 1
+    )`,
+      )
+      .innerJoinAndSelect(
+        'show.tickets',
+        'ticket',
+        `ticket.id = (
+         SELECT t.id
+         FROM tickets t
+         WHERE t.show_id = show.id
+         ORDER BY t.price ASC
+         LIMIT 1
+      )`,
+      )
+      .getMany();
 
+    // Nhóm events theo category
+    const categoriesMap: Record<number, CategoryResponse> = {};
+
+    events.forEach((event) => {
+      const category = event.category;
+
+      if (!categoriesMap[category.id]) {
+        categoriesMap[category.id] = {
+          cateId: category.id,
+          code: category.name,
+          title: {
+            en: category.name,
+            vi: category.name,
+          },
+          events: [],
+        };
+      }
+
+      const firstShow = event.shows[0];
+      const minTicket = firstShow?.tickets[0];
+
+      categoriesMap[category.id].events.push({
+        id: event.id,
+        name: event.name,
+        imageUrl: event.thumbnail,
+        orgLogoUrl: event.org_thumbnail,
+        day: firstShow?.time_start?.toISOString() ?? null,
+        price: minTicket?.price ?? null,
+        deeplink: event.settings[0]?.link,
+        isFree: (minTicket?.price ?? 0) === 0,
+      });
+    });
+
+    return Object.values(categoriesMap);
+  }
+
+  async getEvents() {
+    const [specialEvents, trenddingEvents, bigCatesEvent] =
+      await Promise.allSettled([
+        this.getEventSpecial(),
+        this.getEventTrendding(),
+        this.getEventBigCates(),
+      ]);
     return {
       result: {
         specialEvents,
         trenddingEvents,
-        bigCates: categoryEvents,
+        bigCates: bigCatesEvent,
       },
       message: 'Thành Công',
       status: 1,
@@ -132,60 +199,60 @@ export class EventRepository extends BaseRepository<Events> {
   }
 
   //
-  async getEventsBanner() {
-    // const events = await this.eventRepo.find({
-    //   where: {
-    //     videoUrl: Not(IsNull()), // chỉ lấy event có videoUrl khác null
-    //   },
-    //   relations: ['shows', 'shows.tickets'],
-    //   order: {
-    //     created_at: 'DESC',
-    //   },
-    // });
+  async getEventsBanner(): Promise<any> {
+    const events = await this.eventRepo
+      .createQueryBuilder('event')
+      .innerJoinAndSelect('event.settings', 'setting')
+      .innerJoinAndSelect(
+        'event.shows',
+        'show',
+        `show.time_start = (
+        SELECT s.time_start
+        FROM shows s
+        WHERE s.event_id = event.id
+          AND s.time_start > NOW()
+        ORDER BY s.time_start ASC
+        LIMIT 1
+    )`,
+      )
+      .innerJoinAndSelect(
+        'show.tickets',
+        'ticket',
+        `ticket.id = (
+         SELECT t.id
+         FROM tickets t
+         WHERE t.show_id = show.id
+         ORDER BY t.price ASC
+         LIMIT 1
+      )`,
+      )
+      .where('event.videoUrl IS NOT NULL')
+      .orderBy('event.created_at', 'DESC')
+      .getMany();
 
-    // const heroBanner = events.map((event) => {
-    //   const firstShow = event.shows?.[0];
+    const heroBanner = events.map((event) => ({
+      eventId: event.id,
+      name: event.name,
+      imageUrl: event.thumbnail,
+      videoUrl: event.videoUrl,
+      time_start: event.shows[0]?.time_start?.toISOString() ?? null,
+      time_end: event.shows[0]?.time_end?.toISOString() ?? null,
+      price: event.shows[0]?.tickets[0]?.price ?? null,
+      deeplink: event.settings[0]?.link,
+      isFree: (event.shows[0]?.tickets[0]?.price ?? 0) === 0,
+    }));
 
-    //   const tickets = firstShow?.tickets ?? [];
-    //   const minTicket =
-    //     tickets.length > 0
-    //       ? tickets.reduce(
-    //         (prev, curr) =>
-    //           Number(curr.price) < Number(prev.price) ? curr : prev,
-    //         tickets[0],
-    //       )
-    //       : null;
-
-    //   return {
-    //     imageUrl: event.thumbnail || '',
-    //     videoUrl: event.videoUrl || '',
-    //     eventId: event.id,
-    //     typeEvent: '',
-    //     price: minTicket ? Number(minTicket.price) : 0,
-    //     showingTime: firstShow?.time_start || null,
-    //     startTime: event.start_time || null,
-    //     endTime: event.end_time || null,
-    //     deeplink: `https://ticketbox.vn/${event.slug}-${event.id}?utm_medium=hero-banner&utm_source=tkb-homepage`,
-    //     titleImageUrl: '',
-    //     isFree: minTicket?.is_free || false,
-    //     originalId: event.id,
-    //     isNewBookingFlow: true,
-    //   };
-    // });
-
-    // return {
-    //   status: 1,
-    //   message: 'Thành công',
-    //   data: {
-    //     result: {
-    //       heroBanner,
-    //     },
-    //   },
-    //   code: 0,
-    //   traceId: '',
-    // };
-
-    return true;
+    return {
+      status: 1,
+      message: 'Thành công',
+      data: {
+        result: {
+          heroBanner,
+        },
+      },
+      code: 0,
+      traceId: '',
+    };
   }
 
   async searchEvents(q, page, limit, skip) {

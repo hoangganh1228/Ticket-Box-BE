@@ -13,7 +13,11 @@ export class EventsService extends BaseService<Events> {
     return this.eventRepository.getEvents();
   }
 
-  async getEventsByWeekOrByMonth(at: string, from: string, to: string) {
+  async getEventsByWeekOrByMonth(
+    at: string,
+    from: string,
+    to: string,
+  ): Promise<any> {
     if (!at || !from || !to) {
       throw new HttpException(
         'Missing required query parameters',
@@ -27,11 +31,11 @@ export class EventsService extends BaseService<Events> {
     return this.eventRepository.getEventsByWeekOrByMonth(fromDate, toDate);
   }
 
-  async getEventsBanner() {
+  async getEventsBanner(): Promise<any> {
     return this.eventRepository.getEventsBanner();
   }
 
-  async searchEvents(q: string, page: number, limit: number) {
+  async searchEvents(q: string, page: number, limit: number): Promise<any> {
     if (!q || q.trim() === '') {
       throw new HttpException(
         'Search keyword is required',
