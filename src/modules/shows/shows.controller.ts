@@ -7,16 +7,16 @@ import {
   Param,
   Delete,
   ParseIntPipe,
+  Put,
 } from '@nestjs/common';
 import { ShowsService } from './shows.service';
-import { UpdateShowDto } from './dto/update-show.dto';
 import { CreateShowWithTicketsDto } from './dto/create-show.dto';
 
 @Controller('events')
 export class ShowsController {
   constructor(private readonly showsService: ShowsService) {}
 
-  @Post(':eventId/showings')
+  @Put(':eventId/showings')
   create(
     @Param('eventId', ParseIntPipe) eventId: number,
     @Body() createShowDto: CreateShowWithTicketsDto[],

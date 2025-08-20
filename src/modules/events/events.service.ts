@@ -9,6 +9,7 @@ import { SettingsRepository } from './repositories/settings.repository';
 import { CreateSettingDto } from './dto/create-setting.dto';
 import { CreatePaymentEventDto } from './dto/create-payment.dto';
 import { PaymentEventRepository } from './repositories/payment-event.repository';
+import { ApprovalStatus } from 'src/common/enums/event.enum';
 
 @Injectable()
 export class EventsService extends BaseService<Events> {
@@ -20,22 +21,40 @@ export class EventsService extends BaseService<Events> {
     super(eventsRepo);
   }
 
-  async createWithOwner(userId: number, dto: CreateEventDto) {
-    // Generate unique slug using utility function
-    const slug = await generateUniqueSlug(
-      dto.name,
-      async (slug) => {
-        const event = await this.eventsRepo.findBySlug(slug);
-        return !!event; // Convert to boolean
-      },
-      { lower: true, strict: true }
-    );
+  // async createWithOwner(userId: number, dto: CreateEventDto) {
+  //   // Generate unique slug using utility function
+  //   const slug = await generateUniqueSlug(
+  //     dto.name,
+  //     async (slug) => {
+  //       const event = await this.eventsRepo.findBySlug(slug);
+  //       return !!event; // Convert to boolean
+  //     },
+  //     { lower: true, strict: true }
+  //   );
     
+  //   return this.create({
+  //     ...dto,
+  //     slug,
+  //     created_by: userId,
+  //   });
+  // }
+
+  async createWithOwner(userId: number | undefined, dto: CreateEventDto) {
+    // Generate unique slug using utility function
+    // 
+    const slug = "abaa1232";
     return this.create({
       ...dto,
       slug,
-      created_by: userId,
+      created_by: userId || 1,
     });
+  }
+
+  async publish(eventId: number) {
+    const event = await this.eventsRepo.findById(eventId);
+    if(!event) throw new NotFoundException(`Event with id "${eventId}" not found`);
+    event.status = ApprovalStatus.APPROVED;
+    return this.eventsRepo.update(eventId, event);
   }
 
   findAll() {

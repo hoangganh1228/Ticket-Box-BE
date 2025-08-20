@@ -139,7 +139,7 @@ export class ShowsService {
         const fullShows = await this.findAllByEvent(eventId);
         processedShows.push(...fullShows);
       }
-  
+      console.log(processedShows);
       await queryRunner.commitTransaction();
       return processedShows;
     } catch (error) {

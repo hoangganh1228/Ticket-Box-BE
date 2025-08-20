@@ -12,10 +12,16 @@ export class EventsController {
     private readonly eventsService: EventsService,
   ) {}
 
-  @UseGuards(JwtAccessGuard)
+  // @UseGuards(JwtAccessGuard)
   @Post()
   create(@Req() req: any, @Body() createEventDto: CreateEventDto) {
-    return this.eventsService.createWithOwner(req.user.sub, createEventDto);
+    // return this.eventsService.createWithOwner(req.user.sub, createEventDto);
+    return this.eventsService.createWithOwner(1, createEventDto);
+  }
+
+  @Patch(':eventId/publish')
+  publish(@Param('eventId', ParseIntPipe) eventId: number) {
+    return this.eventsService.publish(eventId);
   }
 
   @Get()
@@ -28,12 +34,12 @@ export class EventsController {
     return this.eventsService.findOne(slug);
   }
 
-  @Patch(':slug')
+  @Patch(':id')
   update(
-    @Param('slug') slug: string,
+    @Param('id', ParseIntPipe) id: number,
     @Body() updateEventDto: UpdateEventDto
   ) {
-    return this.eventsService.updateBySlug(slug, updateEventDto);
+    return this.eventsService.update(id, updateEventDto);
   }
 
   @Delete(':slug')

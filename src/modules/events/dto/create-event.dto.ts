@@ -18,18 +18,22 @@ export class CreateEventDto {
   description: string;
 
   @IsString()
+  @IsOptional()
   @MaxLength(250)
-  thumbnail: string;
+  thumbnail?: string;
 
   @IsString()
+  @IsOptional()
   @MaxLength(250)
-  banner: string;
+  banner?: string;
 
   @IsIn(['offline', 'online'])
-  type: 'offline' | 'online';
+  @IsOptional()
+  type?: 'offline' | 'online';
 
   @IsEnum(ApprovalStatus)
-  status: ApprovalStatus;
+  @IsOptional()
+  status?: ApprovalStatus;
 
   @IsOptional()
   @IsDateString()
@@ -61,7 +65,8 @@ export class CreateEventDto {
 
   @Type(() => Number)
   @IsInt()
-  category_id: number;
+  @IsOptional()
+  category_id?: number;
 
   @IsString()
   @MaxLength(255)
@@ -73,5 +78,6 @@ export class CreateEventDto {
 
   @IsString()
   @MaxLength(255)
+  @IsOptional()
   org_thumbnail: string;
 }

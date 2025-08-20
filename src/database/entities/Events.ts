@@ -42,7 +42,7 @@ export class Events {
   @Column({
     type: 'enum',
     enum: ApprovalStatus,
-    default: ApprovalStatus.PENDING,
+    default: ApprovalStatus.DRAFT,
   })
   status: ApprovalStatus;
 
