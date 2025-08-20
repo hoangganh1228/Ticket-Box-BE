@@ -17,7 +17,7 @@ export class EventRolePermissionController {
     @Param('eventRoleId') eventRoleId: string,
     @Body() createEventRolePermissionDto: CreateEventRolePermissionDto,
   ) {
-    return this.eventRolePermissionService.createEventRolePermissions(
+    return this.eventRolePermissionService.createOrUpdateEventRolePermissions(
       eventRoleId,
       createEventRolePermissionDto,
     );

@@ -92,5 +92,4 @@ POST /events/:eventId/members/:userId/change-role
 - list danh sách các role
 - list danh sách tất cả permission 
 - list danh sách các permission đang có trong role 
-
 - hiển thị dạng checkbox

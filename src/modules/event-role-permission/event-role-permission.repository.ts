@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { InsertResult, Repository } from 'typeorm';
+import { In, InsertResult, Repository } from 'typeorm';
 import { BaseRepository } from 'src/common/base/base.repository';
 import { EventRolePermissions } from '../../database/entities/EventRolePermissions';
 
@@ -18,6 +18,15 @@ export class EventRolePermissionRepository extends BaseRepository<EventRolePermi
   async deleteByEventRoleId(eventRoleId: number): Promise<void> {
     await this.repository.delete({
       event_role_id: eventRoleId,
+    });
+  }
+  async deleteByEventRoleIdAndPermissionId(
+    eventRoleId: number,
+    permissionIds: number[],
+  ): Promise<void> {
+    await this.repository.delete({
+      event_role_id: eventRoleId,
+      permission_id: In(permissionIds),
     });
   }
   async getUserEventPermissions(userId: number, eventId: number): Promise<string[]> {

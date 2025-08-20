@@ -73,9 +73,6 @@ export class PermissionEventService extends BaseService<PermissionEvent> {
     return this.permissionEventRepo.delete(id);
   }
   async findByIds(ids: number[]) {
-    if (!ids || ids.length === 0) {
-      throw new Error('No IDs provided');
-    }
     const eventRoles = await this.permissionEventRepo.findByIds(ids);
     const missingIds = ids.filter(
       (id) => !eventRoles.some((role) => role.id === id),

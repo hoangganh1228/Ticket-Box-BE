@@ -16,43 +16,48 @@ export class EventRolePermissionService extends BaseService<EventRolePermissions
   ) {
     super(eventRolePermissionRepo);
   }
-  async createEventRolePermissions(
+  async createOrUpdateEventRolePermissions(
     eventRoleId: string,
     createEventRolePermissionDto: CreateEventRolePermissionDto,
   ): Promise<void> {
     const { permissionIds } = createEventRolePermissionDto;
-    if (!permissionIds || permissionIds.length === 0) {
-      throw new Error('No permission IDs provided');
-    }
-    const checkedPermissionIds =
-      await this.permissionEventService.findByIds(permissionIds);
+
+    // Validate permission IDs
+    const checkedPermissionIds = await this.permissionEventService.findByIds(permissionIds);
     if (checkedPermissionIds.length !== permissionIds.length) {
       throw new Error('Some permission IDs do not exist');
     }
-    const entities = permissionIds.map((permissionId) => ({
-      event_role_id: +eventRoleId,
-      permission_id: permissionId,
-    }));
-    // Check for duplicates before inserting
-    const existingPermissions = await super.findAll({
-      where: {
-        event_role_id: +eventRoleId,
-        permission_id: In(permissionIds),
-      },
-    });
-    if (existingPermissions.length > 0) {
-      throw new Error('Some permissions already exist for this event role');
+
+    // Fetch existing permissions
+    const existingPermissionIds = (
+      await super.findAll({
+        where: { event_role_id: +eventRoleId },
+      })
+    ).map((perm) => perm.permission_id);
+
+    // Determine permissions to insert
+    const insertPermissions = permissionIds.filter((id) => !existingPermissionIds.includes(id));
+    if (insertPermissions.length) {
+      await this.eventRolePermissionRepo.insertMany(
+        insertPermissions.map((permissionId) => ({
+          event_role_id: +eventRoleId,
+          permission_id: permissionId,
+        })),
+      );
     }
-    // Insert only new permissions
-    await this.eventRolePermissionRepo.insertMany(entities);
+
+    // Determine permissions to delete
+    const deletePermissions = existingPermissionIds.filter((id) => !permissionIds.includes(id));
+    if (deletePermissions.length) {
+      await this.eventRolePermissionRepo.deleteByEventRoleIdAndPermissionId(+eventRoleId, deletePermissions);
+    }
   }
   async updateEventRolePermissions(
     eventRoleId: string,
     updateEventRolePermissionDto: UpdateEventRolePermissionDto,
   ): Promise<void> {
     await this.eventRolePermissionRepo.deleteByEventRoleId(+eventRoleId);
-    console.log(eventRoleId);
-    await this.createEventRolePermissions(
+    await this.createOrUpdateEventRolePermissions(
       eventRoleId,
       updateEventRolePermissionDto,
     );
@@ -63,8 +68,8 @@ export class EventRolePermissionService extends BaseService<EventRolePermissions
   async getEventRolePermissionsByEventRoleId(eventRoleId: string): Promise<PermissionEvent[]> {
     const permissions = await this.eventRolePermissionRepo.findAll({
       where: { event_role_id: +eventRoleId },
-      relations: ['permission'],
+      relations: ['permission', 'eventRole'],
     });
-    return await permissions.map((permission) => permission.permission);
+    return permissions.map((permission) => permission.permission);
   }
 }
