@@ -8,8 +8,9 @@ import {
 } from 'typeorm';
 
 @Injectable()
-export class BaseRepository<T extends ObjectLiteral> {              // ObjectLiteral present for key-value
-  constructor(protected readonly repository: Repository<T>) { }
+export class BaseRepository<T extends ObjectLiteral> {
+  // ObjectLiteral present for key-value
+  constructor(protected readonly repository: Repository<T>) {}
 
   findAll(options?: FindManyOptions<T>): Promise<T[]> {
     return this.repository.find(options);
@@ -28,7 +29,8 @@ export class BaseRepository<T extends ObjectLiteral> {              // ObjectLit
     return this.repository.save({ ...data, id } as any);
   }
 
-  delete(id: number): Promise<void> {
-    return this.repository.delete(id).then(() => undefined);
+  async delete(id: number): Promise<void> {
+    await this.repository.delete(id);
+    return undefined;
   }
 }

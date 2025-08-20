@@ -16,6 +16,10 @@ import { TransformInterceptor } from './common/interceptors/transform.intercepto
 import { CategoriesModule } from './modules/categories/categories.module';
 import { EventsModule } from './modules/events/events.module';
 import { RolesModule } from './modules/roles/roles.module';
+import { EventMembershipModule } from './modules/event-membership/event-membership.module';
+import { PermissionEventModule } from './modules/permission-event/permission-event.module';
+import { EventRoleModule } from './modules/event-role/event-role.module';
+import { EventRolePermissionModule } from './modules/event-role-permission/event-role-permission.module';
 
 @Module({
   imports: [
@@ -29,6 +33,10 @@ import { RolesModule } from './modules/roles/roles.module';
     CategoriesModule,
     EventsModule,
     RolesModule,
+    EventMembershipModule,
+    PermissionEventModule,
+    EventRoleModule,
+    EventRolePermissionModule,
   ],
   controllers: [AppController],
   providers: [

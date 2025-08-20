@@ -6,10 +6,10 @@ export class EventRoles {
   @PrimaryGeneratedColumn()
   id: number;
 
-  @Column({ length: 50, nullable: true })
+  @Column({ length: 50, unique: true })
   code: string;
 
-  @Column({ length: 255, nullable: true })
+  @Column({ length: 255, unique: true, nullable: true })
   display_name: string;
 
   @Column({ type: 'timestamp', default: () => 'CURRENT_TIMESTAMP' })

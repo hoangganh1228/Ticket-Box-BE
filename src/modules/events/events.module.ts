@@ -10,5 +10,6 @@ import { CategoriesModule } from '../categories/categories.module';
   imports: [TypeOrmModule.forFeature([Events]), CategoriesModule],
   controllers: [EventsController],
   providers: [EventsService, EventRepository],
+  exports: [EventsService],
 })
 export class EventsModule {}

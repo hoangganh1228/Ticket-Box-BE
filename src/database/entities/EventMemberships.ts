@@ -1,18 +1,26 @@
-import { Entity, PrimaryColumn, Column, ManyToOne, JoinColumn } from 'typeorm';
+import {
+  Entity,
+  Column,
+  ManyToOne,
+  JoinColumn,
+  PrimaryGeneratedColumn,
+} from 'typeorm';
 import { Users } from './Users';
 import { Events } from './Events';
 import { EventRoles } from './EventRoles';
 
 @Entity('event_memberships')
 export class EventMemberships {
-  @PrimaryColumn()
+  @PrimaryGeneratedColumn()
+  id: number;
+  @Column()
   user_id: number;
 
-  @PrimaryColumn()
+  @Column()
   event_id: number;
 
-  @PrimaryColumn()
-  role_id: number;
+  @Column()
+  event_role_id: number;
 
   @Column({ type: 'datetime', nullable: true })
   joined_at: Date;

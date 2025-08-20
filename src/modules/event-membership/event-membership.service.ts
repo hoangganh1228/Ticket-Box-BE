@@ -1,0 +1,94 @@
+import { Injectable } from '@nestjs/common';
+import { CreateEventMembershipDto } from './dto/create-event-membership.dto';
+import { EventMemberships } from 'src/database/entities/EventMemberships';
+import { BaseService } from 'src/common/base/base.service';
+import { EventMembershipRepository } from './event-membership.repository';
+import { EventsService } from '../events/events.service';
+import { UsersService } from '../users/users.service';
+import { EventRoleService } from '../event-role/event-role.service';
+
+@Injectable()
+export class EventMembershipService extends BaseService<EventMemberships> {
+  constructor(
+    private readonly eventMembershipRepo: EventMembershipRepository,
+    private readonly eventService: EventsService,
+    private readonly userService: UsersService,
+    private readonly eventRoleService: EventRoleService,
+  ) {
+    super(eventMembershipRepo);
+  }
+  async getAllMembershipsByEventId(
+    eventId: string,
+  ): Promise<EventMemberships[]> {
+    return this.eventMembershipRepo.findAll({
+      where: { event_id: +eventId },
+      relations: ['user', 'role'],
+    });
+  }
+  async createMembership(
+    eventId: string,
+    createEventMembershipDto: CreateEventMembershipDto,
+  ): Promise<EventMemberships> {
+    const { event_role_id, user_id } = createEventMembershipDto;
+    const checkMembershipExists = await this.eventMembershipRepo.findOne({
+      where: {
+        event_id: +eventId,
+        user_id: +user_id,
+      },
+    });
+    if (checkMembershipExists) {
+      throw new Error(`User is already a member of event`);
+    }
+    const eventExists = await this.eventService.findById(+eventId);
+    if (!eventExists) {
+      throw new Error(`Event with id ${eventId} does not exist.`);
+    }
+    const userExists = await this.userService.findById(+user_id);
+    if (!userExists) {
+      throw new Error(`User with id ${user_id} does not exist.`);
+    }
+    const eventRoleExists =
+      await this.eventRoleService.findById(+event_role_id);
+    if (!eventRoleExists) {
+      throw new Error(`Event role with id ${event_role_id} does not exist.`);
+    }
+
+    createEventMembershipDto.joined_at = new Date();
+    return await this.eventMembershipRepo.create({
+      ...createEventMembershipDto,
+      event_id: +eventId,
+    });
+  }
+  async updateMembership(
+    eventId: string,
+    updateEventMembershipDto: CreateEventMembershipDto,
+  ): Promise<EventMemberships> {
+    const { user_id, event_role_id } = updateEventMembershipDto;
+    const membership = await this.eventMembershipRepo.findOne({
+      where: { event_id: +eventId, user_id: +user_id },
+    });
+    if (!membership) {
+      throw new Error(
+        `Membership not found for user ${user_id} in event ${eventId}`,
+      );
+    }
+    if (event_role_id) {
+      const eventRoleExists =
+        await this.eventRoleService.findById(+event_role_id);
+      if (!eventRoleExists) {
+        throw new Error(`Event role with id ${event_role_id} does not exist.`);
+      }
+      membership.event_role_id = +event_role_id;
+    }
+    return await this.eventMembershipRepo.update(membership.id, membership);
+  }
+  async removeMembership(eventId: string, userId: number): Promise<void> {
+    const membership = await this.eventMembershipRepo.findOne({
+      where: { user_id: userId, event_id: +eventId },
+    });
+    if (!membership) {
+      throw new Error(`Membership not found in event ${eventId}`);
+    }
+    await this.eventMembershipRepo.delete(membership.id);
+  }
+}

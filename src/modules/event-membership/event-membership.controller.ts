@@ -1,0 +1,51 @@
+import {
+  Controller,
+  Get,
+  Post,
+  Body,
+  Param,
+  Delete,
+  Put,
+} from '@nestjs/common';
+import { EventMembershipService } from './event-membership.service';
+import { CreateEventMembershipDto } from './dto/create-event-membership.dto';
+import { UpdateEventMembershipDto } from './dto/update-event-membership.dto';
+
+@Controller('/events/:eventId/memberships')
+export class EventMembershipController {
+  constructor(
+    private readonly eventMembershipService: EventMembershipService,
+  ) { }
+  /* get all members in event */
+  @Get()
+  findAll(@Param('eventId') eventId: string) {
+    return this.eventMembershipService.getAllMembershipsByEventId(eventId);
+  }
+  /* add member */
+  @Post()
+  create(
+    @Param('eventId') eventId: string,
+    @Body() createEventMembershipDto: CreateEventMembershipDto,
+  ) {
+    return this.eventMembershipService.createMembership(
+      eventId,
+      createEventMembershipDto,
+    );
+  }
+  /* remove member */
+  @Delete(':userId')
+  remove(@Param('eventId') eventId: string, @Param('userId') userId: string) {
+    return this.eventMembershipService.removeMembership(eventId, +userId);
+  }
+  /* update member */
+  @Put()
+  update(
+    @Param('eventId') eventId: string,
+    @Body() updateEventMembershipDto: UpdateEventMembershipDto,
+  ) {
+    return this.eventMembershipService.updateMembership(
+      eventId,
+      updateEventMembershipDto,
+    );
+  }
+}

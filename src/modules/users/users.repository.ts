@@ -11,7 +11,7 @@ export class UsersRepository extends BaseRepository<Users> {
     super(repo);
   }
 
-  // findByEmail(email: string) {
-  //   return this.repository.findOne({ where: { email } });
-  // }
+  findByEmail(email: string) {
+    return this.repository.findOne({ where: { email } });
+  }
 }
