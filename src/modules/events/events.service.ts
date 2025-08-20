@@ -42,7 +42,8 @@ export class EventsService extends BaseService<Events> {
   async createWithOwner(userId: number | undefined, dto: CreateEventDto) {
     // Generate unique slug using utility function
     // 
-    const slug = "abaa1232";
+    const timestamp = Date.now();
+    const slug = `${dto.name.toLowerCase().replace(/[^a-z0-9]/g, '-')}-${timestamp}`;
     return this.create({
       ...dto,
       slug,
