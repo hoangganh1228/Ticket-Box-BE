@@ -91,7 +91,7 @@ export class ShowsService {
     await queryRunner.startTransaction();
   
     try {
-      const processedShows: Shows[] = [];
+      const createdShows: Shows[] = [];
   
       for (const showDto of showDtos) {
         // validate times
@@ -135,13 +135,17 @@ export class ShowsService {
             }
           }
         }
-  
-        const fullShows = await this.findAllByEvent(eventId);
-        processedShows.push(...fullShows);
+
+        createdShows.push(savedShow);
       }
-      console.log(processedShows);
       await queryRunner.commitTransaction();
-      return processedShows;
+      const showsWithTickets = await Promise.all(
+        createdShows.map(async (show) => {
+          return await this.findOneWithTickets(show.id);
+        })
+      );
+  
+      return showsWithTickets.filter(Boolean);
     } catch (error) {
       await queryRunner.rollbackTransaction();
       throw error;

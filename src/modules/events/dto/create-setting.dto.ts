@@ -3,12 +3,14 @@ import { SETTING_TYPE } from 'src/common/enums/setting.enum';
 
 export class CreateSettingDto {
   @IsEnum(SETTING_TYPE)
-  @IsOptional()
-  type?: SETTING_TYPE;
+  type: SETTING_TYPE;
 
   @IsOptional()
   @IsString()
   @MaxLength(255)
   message?: string;
 
+  @IsString()
+  @MaxLength(255)
+  link: string;
 }

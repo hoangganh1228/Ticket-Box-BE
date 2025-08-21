@@ -44,6 +44,7 @@ export class EventsService extends BaseService<Events> {
     // 
     const timestamp = Date.now();
     const slug = `${dto.name.toLowerCase().replace(/[^a-z0-9]/g, '-')}-${timestamp}`;
+    
     return this.create({
       ...dto,
       slug,
@@ -62,8 +63,8 @@ export class EventsService extends BaseService<Events> {
     return super.findAll();
   }
 
-  findOne(slug: string) {
-    return this.findBySlug(slug);
+  findOne(id: number) {
+    return this.eventsRepo.findById(id);
   }
 
   findBySlug(slug: string) {
@@ -98,7 +99,7 @@ export class EventsService extends BaseService<Events> {
     const existingSetting = await this.settingRepo.findOne({ 
       where: { event_id: eventId } 
     });
-  
+    console.log(dto);
     if (existingSetting) {
       await this.settingRepo.update(existingSetting.id, {
         ...dto,

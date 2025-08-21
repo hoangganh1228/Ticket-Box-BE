@@ -29,9 +29,9 @@ export class EventsController {
     return this.eventsService.findAll();
   }
 
-  @Get(':slug')
-  findOne(@Param('slug') slug: string) {
-    return this.eventsService.findOne(slug);
+  @Get(':id')
+  findOne(@Param('id', ParseIntPipe) id: number) {
+    return this.eventsService.findOne(id);
   }
 
   @Patch(':id')
@@ -52,7 +52,7 @@ export class EventsController {
     @Param('eventId', ParseIntPipe) eventId: number,
     @Body() createSettingDto: CreateSettingDto
   ) {
-    this.eventsService.createSetting(eventId, createSettingDto)
+    return this.eventsService.createSetting(eventId, createSettingDto)
   }
 
   @Put(':eventId/payment-info') 
@@ -60,6 +60,6 @@ export class EventsController {
     @Param('eventId', ParseIntPipe) eventId: number,
     @Body() createPaymentDto: CreatePaymentEventDto
   ) {
-    this.eventsService.createPaymentInfo(eventId, createPaymentDto)
+    return this.eventsService.createPaymentInfo(eventId, createPaymentDto)
   }
 }
