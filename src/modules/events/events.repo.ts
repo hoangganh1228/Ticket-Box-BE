@@ -134,12 +134,11 @@ export class EventRepository extends BaseRepository<Events> {
   }
 
   async getEvents() {
-    const [specialEvents, trenddingEvents, bigCatesEvent] =
-      await Promise.allSettled([
-        this.getEventSpecial(),
-        this.getEventTrendding(),
-        this.getEventBigCates(),
-      ]);
+    const [specialEvents, trenddingEvents, bigCatesEvent] = await Promise.all([
+      this.getEventSpecial(),
+      this.getEventTrendding(),
+      this.getEventBigCates(),
+    ]);
     return {
       result: {
         specialEvents,
