@@ -4,7 +4,6 @@ import { BaseService } from '../../common/base/base.service';
 import { EventRolePermissionRepository } from './event-role-permission.repository';
 import { EventRolePermissions } from '../../database/entities/EventRolePermissions';
 import { PermissionEventService } from '../permission-event/permission-event.service';
-import { In } from 'typeorm';
 import { UpdateEventRolePermissionDto } from './dto/update-event-role-permission.dto';
 import { PermissionEvent } from 'src/database/entities/PermissionEvent';
 
@@ -22,13 +21,12 @@ export class EventRolePermissionService extends BaseService<EventRolePermissions
   ): Promise<void> {
     const { permissionIds } = createEventRolePermissionDto;
 
-    // Validate permission IDs
-    const checkedPermissionIds = await this.permissionEventService.findByIds(permissionIds);
+    const checkedPermissionIds =
+      await this.permissionEventService.findByIds(permissionIds);
     if (checkedPermissionIds.length !== permissionIds.length) {
       throw new Error('Some permission IDs do not exist');
     }
 
-    // Fetch existing permissions
     const existingPermissionIds = (
       await super.findAll({
         where: { event_role_id: +eventRoleId },
@@ -46,7 +44,6 @@ export class EventRolePermissionService extends BaseService<EventRolePermissions
       );
     }
 
-    // Determine permissions to delete
     const deletePermissions = existingPermissionIds.filter((id) => !permissionIds.includes(id));
     if (deletePermissions.length) {
       await this.eventRolePermissionRepo.deleteByEventRoleIdAndPermissionId(+eventRoleId, deletePermissions);

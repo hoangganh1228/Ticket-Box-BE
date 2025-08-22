@@ -1,8 +1,9 @@
-import { IsNotEmpty, IsOptional } from 'class-validator';
+import { IsEmail, IsNotEmpty, IsOptional } from 'class-validator';
 
 export class CreateEventMembershipDto {
   @IsNotEmpty()
-  user_id: number;
+  @IsEmail()
+  email: string;
   @IsNotEmpty()
   event_role_id: number;
   @IsOptional()

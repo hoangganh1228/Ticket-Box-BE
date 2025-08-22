@@ -29,7 +29,12 @@ export class EventMembershipService extends BaseService<EventMemberships> {
     eventId: string,
     createEventMembershipDto: CreateEventMembershipDto,
   ): Promise<EventMemberships> {
-    const { event_role_id, user_id } = createEventMembershipDto;
+    const { event_role_id, email } = createEventMembershipDto;
+    const user = await this.userService.findByEmail(email);
+    if (!user) {
+      throw new Error(`User with email ${email} does not exist.`);
+    }
+    const user_id = user.id;
     const checkMembershipExists = await this.eventMembershipRepo.findOne({
       where: {
         event_id: +eventId,
@@ -63,7 +68,12 @@ export class EventMembershipService extends BaseService<EventMemberships> {
     eventId: string,
     updateEventMembershipDto: CreateEventMembershipDto,
   ): Promise<EventMemberships> {
-    const { user_id, event_role_id } = updateEventMembershipDto;
+    const { email, event_role_id } = updateEventMembershipDto;
+    const user = await this.userService.findByEmail(email);
+    if (!user) {
+      throw new Error(`User with email ${email} does not exist.`);
+    }
+    const user_id = user.id;
     const membership = await this.eventMembershipRepo.findOne({
       where: { event_id: +eventId, user_id: +user_id },
     });
