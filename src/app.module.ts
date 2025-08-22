@@ -18,12 +18,15 @@ import { EventsModule } from './modules/events/events.module';
 import { RolesModule } from './modules/roles/roles.module';
 import { ShowsModule } from './modules/shows/shows.module';
 import { TicketsModule } from './modules/tickets/tickets.module';
+import cloudinaryConfig from './config/cloudinary.config';
+import { CloudinaryModule } from './common/cloudinary/cloudinary.module';
 
 @Module({
   imports: [
     ConfigModule.forRoot({
       isGlobal: true,
       envFilePath: ['.env'],
+      load: [cloudinaryConfig],
     }),
     DatabaseModule,
     UsersModule,
@@ -33,6 +36,7 @@ import { TicketsModule } from './modules/tickets/tickets.module';
     RolesModule,
     ShowsModule,
     TicketsModule,
+    CloudinaryModule,
   ],
   controllers: [AppController],
   providers: [

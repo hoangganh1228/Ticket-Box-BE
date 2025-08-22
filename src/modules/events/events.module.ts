@@ -8,9 +8,13 @@ import { SettingsRepository } from './repositories/settings.repository';
 import { Settings } from 'src/database/entities/Settings';
 import { PaymentEvent } from 'src/database/entities/PaymentEvent';
 import { PaymentEventRepository } from './repositories/payment-event.repository';
+import { CloudinaryModule } from 'src/common/cloudinary/cloudinary.module';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([Events, Settings, PaymentEvent])],
+  imports: [
+    TypeOrmModule.forFeature([Events, Settings, PaymentEvent]),
+    CloudinaryModule,
+  ],
   controllers: [EventsController],
   providers: [EventsRepository, SettingsRepository,  PaymentEventRepository, EventsService],
   exports: [EventsService, EventsRepository]
