@@ -6,6 +6,7 @@ import {
   Param,
   Delete,
   Put,
+  Query,
 } from '@nestjs/common';
 import { EventMembershipService } from './event-membership.service';
 import { CreateEventMembershipDto } from './dto/create-event-membership.dto';
@@ -15,11 +16,21 @@ import { UpdateEventMembershipDto } from './dto/update-event-membership.dto';
 export class EventMembershipController {
   constructor(
     private readonly eventMembershipService: EventMembershipService,
-  ) { }
+  ) {}
   /* get all members in event */
   @Get()
-  findAll(@Param('eventId') eventId: string) {
-    return this.eventMembershipService.getAllMembershipsByEventId(eventId);
+  findAll(
+    @Param('eventId') eventId: string,
+    @Query('role') role?: string,
+    @Query('page') page?: number,
+    @Query('limit') limit?: number,
+  ) {
+    return this.eventMembershipService.getAllMembershipsByEventId(
+      eventId,
+      role,
+      page,
+      limit,
+    );
   }
   /* add member */
   @Post()

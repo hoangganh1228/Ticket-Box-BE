@@ -16,5 +16,6 @@ import { EventsModule } from '../events/events.module'; // Import EventsModule
   ],
   controllers: [EventRolePermissionController],
   providers: [EventRolePermissionService, EventRolePermissionRepository],
+  exports: [EventRolePermissionService, EventRolePermissionRepository],
 })
 export class EventRolePermissionModule { }

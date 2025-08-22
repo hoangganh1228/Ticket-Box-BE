@@ -13,7 +13,7 @@ import { UpdateEventRoleDto } from './dto/update-event-role.dto';
 
 @Controller('/events/roles')
 export class EventRoleController {
-  constructor(private readonly eventRoleService: EventRoleService) {}
+  constructor(private readonly eventRoleService: EventRoleService) { }
 
   @Post()
   create(@Body() createEventRoleDto: CreateEventRoleDto) {

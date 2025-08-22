@@ -1,4 +1,4 @@
-import { Module } from '@nestjs/common';
+import { forwardRef, Module } from '@nestjs/common';
 import { EventMembershipService } from './event-membership.service';
 import { EventMembershipController } from './event-membership.controller';
 import { TypeOrmModule } from '@nestjs/typeorm';
@@ -13,9 +13,10 @@ import { EventRoleModule } from '../event-role/event-role.module';
     TypeOrmModule.forFeature([EventMemberships]),
     EventsModule,
     UsersModule,
-    EventRoleModule,
+    forwardRef(() => EventRoleModule)
   ],
   controllers: [EventMembershipController],
   providers: [EventMembershipService, EventMembershipRepository],
+  exports: [EventMembershipService, EventMembershipRepository],
 })
-export class EventMembershipModule {}
+export class EventMembershipModule { }

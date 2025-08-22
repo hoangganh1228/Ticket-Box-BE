@@ -1,5 +1,6 @@
 import { Entity, PrimaryGeneratedColumn, Column, OneToMany } from 'typeorm';
 import { EventMemberships } from './EventMemberships';
+import { EventRolePermissions } from './EventRolePermissions';
 
 @Entity('event_roles')
 export class EventRoles {
@@ -20,6 +21,6 @@ export class EventRoles {
 
   @OneToMany(() => EventMemberships, (membership) => membership.role)
   eventMemberships: EventMemberships[];
-  @OneToMany(() => EventRoles, (role) => role.eventMemberships)
-  eventRolePermissions: EventRoles[];
+  @OneToMany(() => EventRolePermissions, (permission) => permission.eventRole)
+  eventRolePermissions: [];
 }

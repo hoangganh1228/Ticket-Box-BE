@@ -19,11 +19,32 @@ export class EventMembershipService extends BaseService<EventMemberships> {
   }
   async getAllMembershipsByEventId(
     eventId: string,
-  ): Promise<EventMemberships[]> {
-    return this.eventMembershipRepo.findAll({
-      where: { event_id: +eventId },
-      relations: ['user', 'role'],
-    });
+    role?: string,
+    page?: number,
+    limit?: number,
+  ): Promise<{
+    data: EventMemberships[];
+    pagination: { totalItem: number; currentPage: number; totalPage: number };
+  }> {
+    if (role && role !== 'all') {
+      return await this.eventMembershipRepo.paginate(
+        {
+          where: { event_id: +eventId, event_role_id: +role },
+          relations: ['user', 'role'],
+        },
+        { page, limit },
+      );
+    }
+    return this.eventMembershipRepo.paginate(
+      {
+        where: { event_id: +eventId },
+        relations: ['user', 'role'],
+      },
+      {
+        page,
+        limit,
+      },
+    );
   }
   async createMembership(
     eventId: string,

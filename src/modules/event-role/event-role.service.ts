@@ -1,3 +1,4 @@
+import { EventRolePermissionRepository } from './../event-role-permission/event-role-permission.repository';
 import { Injectable } from '@nestjs/common';
 import { CreateEventRoleDto } from './dto/create-event-role.dto';
 import { BaseService } from '../../common/base/base.service';
@@ -5,10 +6,15 @@ import { EventRoleRepository } from './event-role.repository';
 import { EventRoles } from '../../database/entities/EventRoles';
 import { UpdateEventRoleDto } from './dto/update-event-role.dto';
 import { generateCode } from '../../common/helpers/generate';
+import { EventMembershipRepository } from '../event-membership/event-membership.repository';
 
 @Injectable()
 export class EventRoleService extends BaseService<EventRoles> {
-  constructor(private readonly eventRoleRepo: EventRoleRepository) {
+  constructor(
+    private readonly eventRoleRepo: EventRoleRepository,
+    private readonly eventRolePermissionRepo: EventRolePermissionRepository,
+    private readonly eventMemberShipRepo: EventMembershipRepository,
+  ) {
     super(eventRoleRepo);
   }
 
@@ -54,7 +60,9 @@ export class EventRoleService extends BaseService<EventRoles> {
   }
 
   async findAllEventRole() {
-    return await this.eventRoleRepo.findAll();
+    return await this.eventRoleRepo.findAll({
+      relations: ['eventRolePermissions'],
+    });
   }
 
   async detail(id: number) {
@@ -70,6 +78,9 @@ export class EventRoleService extends BaseService<EventRoles> {
     if (!eventRole) {
       throw new Error(`Event role with id ${id} does not exist.`);
     }
+    await this.eventRolePermissionRepo.deleteByEventRoleId(id);
+    await this.eventMemberShipRepo.deleteByEventRoleId(id);
+
     return this.eventRoleRepo.delete(id);
   }
 }

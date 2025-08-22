@@ -33,4 +33,26 @@ export class BaseRepository<T extends ObjectLiteral> {
     await this.repository.delete(id);
     return undefined;
   }
+  async paginate(
+    options: FindManyOptions<T>,
+    pagination: { page?: number; limit?: number },
+  ) {
+    const { page = 1, limit = 10 } = pagination;
+    const skip = (page - 1) * limit;
+
+    const [data, total] = await this.repository.findAndCount({
+      ...options,
+      skip,
+      take: limit,
+    });
+
+    return {
+      data,
+      pagination: {
+        totalItem: total,
+        currentPage: page,
+        totalPage: Math.ceil(total / limit),
+      },
+    };
+  }
 }
