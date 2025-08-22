@@ -2,6 +2,7 @@ import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
 import { BaseService } from 'src/common/base/base.service';
 import { Events } from 'src/database/entities/Events';
 import { EventRepository } from './events.repo';
+import axios from 'axios';
 
 @Injectable()
 export class EventsService extends BaseService<Events> {
@@ -9,8 +10,24 @@ export class EventsService extends BaseService<Events> {
     super(eventRepository);
   }
 
-  async getEvents() {
-    return this.eventRepository.getEvents();
+  private async getLocationFromIp(
+    ip: string,
+  ): Promise<{ city?: string; regionName?: string; country?: string } | null> {
+    try {
+      const res = await axios.get(
+        `http://ip-api.com/json/${ip}?fields=city,regionName,country`,
+      );
+      return res.data; // { city: 'Hanoi', regionName: 'Hà Nội', country: 'Vietnam' }
+    } catch (err: any) {
+      console.error('Error fetching location from IP:', err?.message);
+      return null;
+    }
+  }
+
+  async getEvents(fakeIp: string): Promise<any> {
+    const location = await this.getLocationFromIp(fakeIp);
+    const regionName = location?.regionName ?? '';
+    return this.eventRepository.getEvents(regionName);
   }
 
   async getEventsByWeekOrByMonth(

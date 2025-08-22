@@ -133,17 +133,77 @@ export class EventRepository extends BaseRepository<Events> {
     return Object.values(categoriesMap);
   }
 
-  async getEvents() {
-    const [specialEvents, trenddingEvents, bigCatesEvent] = await Promise.all([
-      this.getEventSpecial(),
-      this.getEventTrendding(),
-      this.getEventBigCates(),
-    ]);
+  private async getEventForYou(regionName: string) {
+    const events = await this.eventRepo
+      .createQueryBuilder('event')
+      .innerJoinAndSelect('event.category', 'category')
+      .innerJoinAndSelect('event.settings', 'setting')
+      .innerJoinAndSelect(
+        'event.shows',
+        'show',
+        `show.time_start = (
+        SELECT s.time_start
+        FROM shows s
+        WHERE s.event_id = event.id
+          AND s.time_start > NOW()
+        ORDER BY s.time_start ASC
+        LIMIT 1
+    )`,
+      )
+      .innerJoinAndSelect(
+        'show.tickets',
+        'ticket',
+        `ticket.id = (
+         SELECT t.id
+         FROM tickets t
+         WHERE t.show_id = show.id
+         ORDER BY t.price ASC
+         LIMIT 1
+      )`,
+      )
+      .where('event.province LIKE :region', { region: `%${regionName}%` })
+      .getMany();
+
+    const formatted = {
+      title: {
+        en: 'Top picks for you',
+        vi: 'Dành cho bạn',
+      },
+      events: events.map((event) => {
+        const firstShow = event.shows[0];
+        const minTicket = firstShow?.tickets[0];
+
+        return {
+          id: event.id,
+          originalId: event.id,
+          name: event.name,
+          price: minTicket?.price ?? 0,
+          isFree: (minTicket?.price ?? 0) === 0,
+          imageUrl: event.thumbnail,
+          orgLogoUrl: event.org_thumbnail,
+          deeplink: event.settings[0]?.link,
+          day: firstShow?.time_start?.toISOString() ?? null,
+        };
+      }),
+    };
+
+    return formatted;
+  }
+
+  async getEvents(regionName: string) {
+    const [specialEvents, trenddingEvents, bigCatesEvent, onlyOnTicketbox] =
+      await Promise.all([
+        this.getEventSpecial(),
+        this.getEventTrendding(),
+        this.getEventBigCates(),
+        this.getEventForYou(regionName),
+      ]);
     return {
       result: {
         specialEvents,
         trenddingEvents,
         bigCates: bigCatesEvent,
+        onlyOnTicketbox,
       },
       message: 'Thành Công',
       status: 1,
@@ -201,8 +261,8 @@ export class EventRepository extends BaseRepository<Events> {
   async getEventsBanner(): Promise<any> {
     const events = await this.eventRepo
       .createQueryBuilder('event')
-      .innerJoinAndSelect('event.settings', 'setting')
-      .innerJoinAndSelect(
+      .leftJoinAndSelect('event.settings', 'setting')
+      .leftJoinAndSelect(
         'event.shows',
         'show',
         `show.time_start = (
@@ -214,7 +274,7 @@ export class EventRepository extends BaseRepository<Events> {
         LIMIT 1
     )`,
       )
-      .innerJoinAndSelect(
+      .leftJoinAndSelect(
         'show.tickets',
         'ticket',
         `ticket.id = (

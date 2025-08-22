@@ -8,7 +8,8 @@ export class EventsController {
   //danh sách event theo danh mục
   @Get('discovery/categories')
   getEvents() {
-    return this.eventsService.getEvents();
+    const fakeIp = '113.22.17.0';
+    return this.eventsService.getEvents(fakeIp);
   }
 
   //event theo tháng , tuần

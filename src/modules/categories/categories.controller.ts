@@ -12,7 +12,7 @@ export class CategoriesController {
 
   @Get()
   findAll() {
-    return this.categoriesService.getCategories();
+    return this.categoriesService.findAll();
   }
 
   // @Get(':id')
