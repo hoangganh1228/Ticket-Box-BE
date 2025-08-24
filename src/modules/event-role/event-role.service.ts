@@ -38,6 +38,7 @@ export class EventRoleService extends BaseService<EventRoles> {
     createEventRoleDto.code = code;
     return this.eventRoleRepo.create(createEventRoleDto);
   }
+
   async update(id: number, updateEventRoleDto: UpdateEventRoleDto) {
     const { display_name } = updateEventRoleDto;
     const code = generateCode(display_name);
@@ -60,9 +61,16 @@ export class EventRoleService extends BaseService<EventRoles> {
   }
 
   async findAllEventRole() {
-    return await this.eventRoleRepo.findAll({
-      relations: ['eventRolePermissions'],
+    const eventRoles = await this.eventRoleRepo.findAll({
+      relations: ['eventRolePermissions', 'eventRolePermissions.permission'],
     });
+
+    return eventRoles.map(({ eventRolePermissions, ...role }) => ({
+      ...role,
+      eventRolePermissions: eventRolePermissions.map(
+        ({ permission }) => permission,
+      ),
+    }));
   }
 
   async detail(id: number) {

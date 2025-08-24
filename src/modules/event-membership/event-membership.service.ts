@@ -82,6 +82,7 @@ export class EventMembershipService extends BaseService<EventMemberships> {
     createEventMembershipDto.joined_at = new Date();
     return await this.eventMembershipRepo.create({
       ...createEventMembershipDto,
+      user_id: +user_id,
       event_id: +eventId,
     });
   }
