@@ -49,16 +49,6 @@ export class EventRolePermissionService extends BaseService<EventRolePermissions
       await this.eventRolePermissionRepo.deleteByEventRoleIdAndPermissionId(+eventRoleId, deletePermissions);
     }
   }
-  async updateEventRolePermissions(
-    eventRoleId: string,
-    updateEventRolePermissionDto: UpdateEventRolePermissionDto,
-  ): Promise<void> {
-    await this.eventRolePermissionRepo.deleteByEventRoleId(+eventRoleId);
-    await this.createOrUpdateEventRolePermissions(
-      eventRoleId,
-      updateEventRolePermissionDto,
-    );
-  }
   async getUserEventPermissions(userId: number, eventId: number): Promise<string[]> {
     return this.eventRolePermissionRepo.getUserEventPermissions(userId, eventId);
   }

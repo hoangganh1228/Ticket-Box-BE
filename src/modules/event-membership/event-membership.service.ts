@@ -6,6 +6,7 @@ import { EventMembershipRepository } from './event-membership.repository';
 import { EventsService } from '../events/events.service';
 import { UsersService } from '../users/users.service';
 import { EventRoleService } from '../event-role/event-role.service';
+import { UpdateEventMembershipDto } from './dto/update-event-membership.dto';
 
 @Injectable()
 export class EventMembershipService extends BaseService<EventMemberships> {
@@ -93,14 +94,13 @@ export class EventMembershipService extends BaseService<EventMemberships> {
   }
   async updateMembership(
     eventId: string,
-    updateEventMembershipDto: CreateEventMembershipDto,
-  ): Promise<EventMemberships> {
-    const { email, event_role_id } = updateEventMembershipDto;
-    const user = await this.userService.findByEmail(email);
+    updateEventMembershipDto: UpdateEventMembershipDto,
+  ): Promise<EventMemberships | null> {
+    const { user_id, event_role_id } = updateEventMembershipDto;
+    const user = await this.userService.findById(user_id);
     if (!user) {
-      throw new Error(`User with email ${email} does not exist.`);
+      throw new Error(`User does not exist.`);
     }
-    const user_id = user.id;
     const membership = await this.eventMembershipRepo.findOne({
       where: { event_id: +eventId, user_id: +user_id },
     });
@@ -117,7 +117,11 @@ export class EventMembershipService extends BaseService<EventMemberships> {
       }
       membership.event_role_id = +event_role_id;
     }
-    return await this.eventMembershipRepo.update(membership.id, membership);
+    await this.eventMembershipRepo.update(membership.id, membership);
+    return await this.eventMembershipRepo.findOne({
+      where: { id: membership.id },
+      relations: ['user', 'role'],
+    });
   }
   async removeMembership(eventId: string, userId: number): Promise<void> {
     const membership = await this.eventMembershipRepo.findOne({

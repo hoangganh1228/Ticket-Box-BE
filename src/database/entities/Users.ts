@@ -5,6 +5,7 @@ import { Payments } from './Payments';
 import { EventMemberships } from './EventMemberships';
 import { Events } from './Events';
 import { USER_GENDER } from '../../common/enums/user.enum';
+import { Exclude } from 'class-transformer';
 
 @Entity('users')
 export class Users {
@@ -24,6 +25,7 @@ export class Users {
   slug: string;
 
   @Column({ length: 255 })
+  @Exclude()
   password: string;
 
   @Column({ default: true })

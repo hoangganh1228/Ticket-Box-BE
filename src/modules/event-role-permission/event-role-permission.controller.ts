@@ -29,10 +29,10 @@ export class EventRolePermissionController {
     @Param('eventRoleId') eventRoleId: string,
     @Body() createEventRolePermissionDto: UpdateEventRolePermissionDto,
   ) {
-    return this.eventRolePermissionService.updateEventRolePermissions(
-      eventRoleId,
-      createEventRolePermissionDto,
-    );
+    // return this.eventRolePermissionService.updateEventRolePermissions(
+    //   eventRoleId,
+    //   createEventRolePermissionDto,
+    // );
   }
   @Get()
   getEventRolePermissionsByEventRoleId(
