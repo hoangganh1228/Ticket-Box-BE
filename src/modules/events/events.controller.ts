@@ -1,3 +1,4 @@
+import { EventFileUploadService } from './../../common/services/uploads/event-file-upload.service';
 import { Controller, Get, Post, Body, Patch, Param, Delete, UseGuards, Req, ParseIntPipe, Put, UseInterceptors, UploadedFiles } from '@nestjs/common';
 import { EventsService } from './events.service';
 import { CreateEventDto } from './dto/create-event.dto';
@@ -13,6 +14,7 @@ export class EventsController {
   constructor(
     private readonly eventsService: EventsService,
     private readonly cloudinaryService: CloudinaryService,
+    private readonly eventFileUploadService: EventFileUploadService,
   ) {}
 
   // @UseGuards(JwtAccessGuard)
@@ -33,21 +35,12 @@ export class EventsController {
       org_thumbnail: Express.Multer.File[] 
     },
   ) {
-    console.log('dto: ', files);
     // return this.eventsService.createWithOwner(req.user.sub, createEventDto);
-    const [thumbnailResult, bannerResult, orgThumbnailResult] = await Promise.all([
-      this.cloudinaryService.uploadImage(files.thumbnail[0]),
-      this.cloudinaryService.uploadImage(files.banner[0]),
-      this.cloudinaryService.uploadImage(files.org_thumbnail[0]),
-    ]);
-    console.log("HELLO HI");
-    
-    // Gán URL từ Cloudinary vào DTO
-    createEventDto.thumbnail = thumbnailResult.secure_url;
-    createEventDto.banner = bannerResult.secure_url;
-    createEventDto.org_thumbnail = orgThumbnailResult.secure_url;
+    const uploadedUrls = await this.eventFileUploadService.uploadEventFiles(files);
+    Object.assign(createEventDto, uploadedUrls);
     return this.eventsService.createWithOwner(1, createEventDto);
   }
+  
 
   @Patch(':eventId/publish')
   publish(@Param('eventId', ParseIntPipe) eventId: number) {
@@ -64,12 +57,27 @@ export class EventsController {
     return this.eventsService.findOne(id);
   }
 
-  @Patch(':id')
-  update(
-    @Param('id', ParseIntPipe) id: number,
-    @Body() updateEventDto: UpdateEventDto
+  @Patch(':eventId')
+  @UseInterceptors(
+    FileFieldsInterceptor([
+      { name: 'thumbnail', maxCount: 1 },
+      { name: 'banner', maxCount: 1 },
+      { name: 'org_thumbnail', maxCount: 1 },
+    ]),
+  )
+  async update(
+    @Param('eventId', ParseIntPipe) eventId: number,
+    @Body() updateEventDto: UpdateEventDto,
+    @UploadedFiles() files: { 
+      thumbnail: Express.Multer.File[], 
+      banner: Express.Multer.File[],
+      org_thumbnail: Express.Multer.File[] 
+    },
   ) {
-    return this.eventsService.update(id, updateEventDto);
+    const uploadedUrls = await this.eventFileUploadService.uploadEventFiles(files);
+    
+    Object.assign(updateEventDto, uploadedUrls);
+    return this.eventsService.update(eventId, updateEventDto);
   }
 
   @Delete(':slug')
