@@ -19,7 +19,14 @@ export class EventsRepository extends BaseRepository<Events> {
   }
 
   async findById(id: number) {
-    const event = await this.repository.findOne({ where: { id } });
+    const event = await this.repository.findOne({ 
+      where: { id },
+      relations: {
+        shows: {
+          tickets: true,
+        },
+      },
+    });
     if (!event) {
       throw new NotFoundException(`Event with id ${id} not found`);
     }
