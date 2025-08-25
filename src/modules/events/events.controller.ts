@@ -1,4 +1,4 @@
-import { Controller, Get, Query } from '@nestjs/common';
+import { Controller, Get, Param, Query } from '@nestjs/common';
 import { EventsService } from './events.service';
 
 @Controller('events')
@@ -35,5 +35,10 @@ export class EventsController {
     @Query('limit') limit = '20',
   ) {
     return this.eventsService.searchEvents(q, Number(page), Number(limit));
+  }
+
+  @Get(':id')
+  getEventDetail(@Param('id') id: string) {
+    return this.eventsService.getEventDetail(+id);
   }
 }

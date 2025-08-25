@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { BaseRepository } from 'src/common/base/base.repository';
 import { Events } from 'src/database/entities/Events';
@@ -334,5 +334,22 @@ export class EventRepository extends BaseRepository<Events> {
         totalPages: Math.ceil(total / limit),
       },
     };
+  }
+
+  async getEventDetail(id: number): Promise<any> {
+    const event = await this.eventRepo
+      .createQueryBuilder('event')
+      .innerJoinAndSelect('event.category', 'category')
+      .innerJoinAndSelect('event.settings', 'setting')
+      .innerJoinAndSelect('event.shows', 'show')
+      .innerJoinAndSelect('show.tickets', 'ticket')
+      .where('event.id = :id', { id })
+      .getOne();
+
+    if (!event) {
+      throw new HttpException('Event not found', HttpStatus.NOT_FOUND);
+    }
+    
+    return event;
   }
 }
