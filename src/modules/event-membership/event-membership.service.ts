@@ -49,7 +49,7 @@ export class EventMembershipService extends BaseService<EventMemberships> {
   async createMembership(
     eventId: string,
     createEventMembershipDto: CreateEventMembershipDto,
-  ): Promise<EventMemberships> {
+  ): Promise<EventMemberships | null> {
     const { event_role_id, email } = createEventMembershipDto;
     const user = await this.userService.findByEmail(email);
     if (!user) {
@@ -80,10 +80,15 @@ export class EventMembershipService extends BaseService<EventMemberships> {
     }
 
     createEventMembershipDto.joined_at = new Date();
-    return await this.eventMembershipRepo.create({
+    const dataCreate = await this.eventMembershipRepo.create({
       ...createEventMembershipDto,
       user_id: +user_id,
       event_id: +eventId,
+    });
+    const { id } = dataCreate;
+    return await this.eventMembershipRepo.findOne({
+      where: { id },
+      relations: ['user', 'role'],
     });
   }
   async updateMembership(
