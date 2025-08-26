@@ -1,5 +1,5 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { DataSource } from 'typeorm';
+import { DataSource, In } from 'typeorm';
 import { Shows } from 'src/database/entities/Shows';
 import { ShowsRepository } from './shows.repository';
 import { Tickets } from 'src/database/entities/Tickets';
@@ -13,22 +13,82 @@ export class ShowsService {
     private readonly dataSource: DataSource
   ) {}
   async create(eventId: number, showDtos: CreateShowWithTicketsDto[]) {
-    const queryRunner = this.dataSource.createQueryRunner();
-    await queryRunner.connect();
-    await queryRunner.startTransaction();
 
+    const qr = this.dataSource.createQueryRunner();
+    await qr.connect();
+    await qr.startTransaction();
+  
     try {
-      const createdShows = await this.processShowsAndTickets(queryRunner, eventId, showDtos);
-      await queryRunner.commitTransaction();
-      
-      const showsWithTickets = await this.getShowsWithTickets(createdShows);
+      // 1) Reconcile SHOWS: xóa các show không còn trong payload
+      const dbShows = await qr.manager.find(Shows, { where: { event_id: eventId }, select: ['id'] });
+      const dbShowIds = new Set(dbShows.map(s => s.id));
+      const payloadShowIds = new Set((showDtos || []).filter(x => !!x.id).map(x => x.id!));
+      const showIdsToDelete = [...dbShowIds].filter(id => !payloadShowIds.has(id));
+  
+      if (showIdsToDelete.length > 0) {
+        await qr.manager.delete(Tickets, { show_id: In(showIdsToDelete) }); // nếu hard delete
+        await qr.manager.delete(Shows, { id: In(showIdsToDelete) });
+      }
+  
+      const upsertedShows: Shows[] = [];
+  
+      // 2) Upsert từng show + reconcile tickets theo show
+      for (const showDto of (showDtos || [])) {
+        validateShowTimes(showDto.start_time!, showDto.end_time!);
+  
+        let savedShow: Shows;
+        if (showDto.id) {
+          await qr.manager.update(Shows, showDto.id, {
+            time_start: showDto.start_time,
+            time_end: showDto.end_time,
+          });
+          savedShow = await qr.manager.findOneOrFail(Shows, { where: { id: showDto.id } });
+        } else {
+          savedShow = await qr.manager.save(Shows, {
+            event_id: eventId,
+            time_start: showDto.start_time,
+            time_end: showDto.end_time,
+          });
+        }
+  
+        // 2.1) Reconcile TICKETS cho show này
+        const dbTickets = await qr.manager.find(Tickets, { where: { show_id: savedShow.id }, select: ['id'] });
+        const dbTicketIds = new Set(dbTickets.map(t => t.id));
+        const payloadTicketIds = new Set((showDto.ticketTypes || []).filter(t => !!t.id).map(t => t.id!));
+        const ticketIdsToDelete = [...dbTicketIds].filter(id => !payloadTicketIds.has(id));
+        if (ticketIdsToDelete.length > 0) {
+          await qr.manager.delete(Tickets, { id: In(ticketIdsToDelete) });
+        }
+  
+        // 2.2) Upsert tickets
+        for (const ticketDto of (showDto.ticketTypes || [])) {
+          validateTicketTimes(showDto.start_time!, showDto.end_time!, ticketDto.start_time!, ticketDto.end_time!);
+  
+          if (ticketDto.id) {
+            const { id: ticketId, ...rest } = ticketDto;
+            await qr.manager.update(Tickets, ticketId, rest);
+          } else {
+            const timestamp = Date.now();
+            const slug = `${ticketDto.name.toLowerCase().replace(/[^a-z0-9]/g, '-')}-${timestamp}`;
+            await qr.manager.save(Tickets, { ...ticketDto, slug, show_id: savedShow.id });
+          }
+        }
+  
+        upsertedShows.push(savedShow);
+      }
+  
+      await qr.commitTransaction();
+  
+      // Trả về shows kèm tickets hiện tại sau reconcile
+      const showsWithTickets = await Promise.all(
+        upsertedShows.map(s => this.findOneWithTickets(s.id))
+      );
       return showsWithTickets.filter(Boolean);
-      
-    } catch (error) {
-      await queryRunner.rollbackTransaction();
-      throw error;
+    } catch (e) {
+      await qr.rollbackTransaction();
+      throw e;
     } finally {
-      await queryRunner.release();
+      await qr.release();
     }
   }
 
