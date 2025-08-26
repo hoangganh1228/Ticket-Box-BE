@@ -9,4 +9,8 @@ export class SettingsRepository extends BaseRepository<Settings> {
   constructor(@InjectRepository(Settings) repo: Repository<Settings>) {
     super(repo)
   }
+
+  async findByEventId(eventId: number) {
+    return this.repository.find({ where: { event_id: eventId } });
+  }
 }

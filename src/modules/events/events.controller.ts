@@ -7,12 +7,13 @@ import { CreateSettingDto } from './dto/create-setting.dto';
 import { CreatePaymentEventDto } from './dto/create-payment.dto';
 import { FileFieldsInterceptor } from '@nestjs/platform-express';
 import { CloudinaryService } from 'src/common/cloudinary/cloudinary.service';
+import { FileUploadService } from 'src/common/services/file-upload.service';
 
 @Controller('events')
 export class EventsController {
   constructor(
     private readonly eventsService: EventsService,
-    private readonly cloudinaryService: CloudinaryService,
+    private readonly fileUploadService: FileUploadService,
   ) {}
 
   // @UseGuards(JwtAccessGuard)
@@ -33,20 +34,34 @@ export class EventsController {
       org_thumbnail: Express.Multer.File[] 
     },
   ) {
-    console.log('dto: ', files);
-    // return this.eventsService.createWithOwner(req.user.sub, createEventDto);
-    const [thumbnailResult, bannerResult, orgThumbnailResult] = await Promise.all([
-      this.cloudinaryService.uploadImage(files.thumbnail[0]),
-      this.cloudinaryService.uploadImage(files.banner[0]),
-      this.cloudinaryService.uploadImage(files.org_thumbnail[0]),
-    ]);
-    console.log("HELLO HI");
+    const uploadedFiles = await this.fileUploadService.uploadEventFiles(files);
     
-    // Gán URL từ Cloudinary vào DTO
-    createEventDto.thumbnail = thumbnailResult.secure_url;
-    createEventDto.banner = bannerResult.secure_url;
-    createEventDto.org_thumbnail = orgThumbnailResult.secure_url;
+    Object.assign(createEventDto, uploadedFiles);
     return this.eventsService.createWithOwner(1, createEventDto);
+  }
+
+  @Patch(':id')
+  @UseInterceptors(
+    FileFieldsInterceptor([
+      { name: 'thumbnail', maxCount: 1 },
+      { name: 'banner', maxCount: 1 },
+      { name: 'org_thumbnail', maxCount: 1 },
+    ]),
+  )
+  async update(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() updateEventDto: UpdateEventDto,
+    @UploadedFiles() files?: {
+      thumbnail?: Express.Multer.File[];
+      banner?: Express.Multer.File[];
+      org_thumbnail?: Express.Multer.File[];
+    },
+  ) {
+    const uploadedFiles = files
+    ? await this.fileUploadService.uploadEventFiles(files)
+    : {};
+    Object.assign(updateEventDto, uploadedFiles);
+    return this.eventsService.update(id, updateEventDto);
   }
 
   @Patch(':eventId/publish')
@@ -64,17 +79,10 @@ export class EventsController {
     return this.eventsService.findOne(id);
   }
 
-  @Patch(':id')
-  update(
-    @Param('id', ParseIntPipe) id: number,
-    @Body() updateEventDto: UpdateEventDto
-  ) {
-    return this.eventsService.update(id, updateEventDto);
-  }
 
-  @Delete(':slug')
-  remove(@Param('slug') slug: string) {
-    return this.eventsService.deleteBySlug(slug);
+  @Delete(':id')
+  remove(@Param('id', ParseIntPipe) id: number) {
+    return this.eventsService.delete(id);
   }
 
   @Put('/:eventId/settings')
@@ -85,11 +93,21 @@ export class EventsController {
     return this.eventsService.createSetting(eventId, createSettingDto)
   }
 
+  @Get(':eventId/settings')
+  getSettings(@Param('eventId', ParseIntPipe) eventId: number) {
+    return this.eventsService.getSettings(eventId);
+  }
+
   @Put(':eventId/payment-info') 
   createPaymentInfo(
     @Param('eventId', ParseIntPipe) eventId: number,
     @Body() createPaymentDto: CreatePaymentEventDto
   ) {
     return this.eventsService.createPaymentInfo(eventId, createPaymentDto)
+  }
+
+  @Get(':eventId/payment-info')
+  getPaymentInfo(@Param('eventId', ParseIntPipe) eventId: number) {
+    return this.eventsService.getPaymentInfo(eventId);
   }
 }

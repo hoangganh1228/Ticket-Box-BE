@@ -35,13 +35,6 @@ export class ShowsController {
   //   return this.showsService.findOne(id);
   // }
 
-  // @Patch(':eventId/showings')
-  // update(
-  //   @Param('eventId', ParseIntPipe) eventId: number,
-  //   @Body() updateShowDto: UpdateShowDto[],
-  // ) {
-  //   return this.showsService.update(eventId, updateShowDto);
-  // }
 
   @Delete(':eventId/showings/:id')
   remove(

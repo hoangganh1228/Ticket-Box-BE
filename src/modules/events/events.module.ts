@@ -9,6 +9,7 @@ import { Settings } from 'src/database/entities/Settings';
 import { PaymentEvent } from 'src/database/entities/PaymentEvent';
 import { PaymentEventRepository } from './repositories/payment-event.repository';
 import { CloudinaryModule } from 'src/common/cloudinary/cloudinary.module';
+import { FileUploadService } from 'src/common/services/file-upload.service';
 
 @Module({
   imports: [
@@ -16,7 +17,7 @@ import { CloudinaryModule } from 'src/common/cloudinary/cloudinary.module';
     CloudinaryModule,
   ],
   controllers: [EventsController],
-  providers: [EventsRepository, SettingsRepository,  PaymentEventRepository, EventsService],
+  providers: [EventsRepository, SettingsRepository,  PaymentEventRepository, EventsService, FileUploadService],
   exports: [EventsService, EventsRepository]
 })
 export class EventsModule {}
