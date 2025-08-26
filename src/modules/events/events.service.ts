@@ -65,7 +65,11 @@ export class EventsService extends BaseService<Events> {
     return this.eventRepository.searchEvents(q, page, limit, skip);
   }
 
-  async getEventDetail(id : number) : Promise<any> {
+  async getEventDetail(id: number): Promise<any> {
     return this.eventRepository.getEventDetail(id);
+  }
+
+  async getEventSuggestions(id: number): Promise<any> {
+    return await this.eventRepository.getEventSuggestions(id);
   }
 }

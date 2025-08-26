@@ -349,7 +349,111 @@ export class EventRepository extends BaseRepository<Events> {
     if (!event) {
       throw new HttpException('Event not found', HttpStatus.NOT_FOUND);
     }
-    
-    return event;
+
+    // ---- Lấy bản ghi ticket rẻ nhất (full record) ----
+    const allTickets = event.shows.flatMap((s) => s.tickets);
+    const cheapestTicket = allTickets.length
+      ? allTickets.reduce(
+          (min, t) => (t.price < min.price ? t : min),
+          allTickets[0],
+        )
+      : null;
+
+    // ---- Lấy bản ghi show gần nhất (full record) ----
+    const now = new Date();
+    const futureShows = event.shows.filter((s) => new Date(s.time_start) > now);
+    const nearestShow = futureShows.length
+      ? futureShows.reduce(
+          (nearest, s) =>
+            new Date(s.time_start) < new Date(nearest.time_start) ? s : nearest,
+          futureShows[0],
+        )
+      : null;
+
+    return {
+      ...event,
+      minTicketPrice: cheapestTicket?.price ?? null,
+      isFree: cheapestTicket?.is_free,
+      endTime: nearestShow?.time_start,
+    };
+  }
+
+  //api gợi í event trong trang detail
+  async getEventSuggestions(id: number): Promise<any> {
+    const event = await this.eventRepo.findOne({ where: { id } });
+
+    if (!event) {
+      throw new HttpException('Event not found', HttpStatus.NOT_FOUND);
+    }
+
+    const events = await this.eventRepo
+      .createQueryBuilder('event')
+      .innerJoinAndSelect('event.category', 'category')
+      .innerJoinAndSelect('event.settings', 'setting')
+      .innerJoinAndSelect(
+        'event.shows',
+        'show',
+        `show.time_start = (
+        SELECT s.time_start
+        FROM shows s
+        WHERE s.event_id = event.id
+          AND s.time_start > NOW()
+        ORDER BY s.time_start ASC
+        LIMIT 1
+    )`,
+      )
+      .innerJoinAndSelect(
+        'show.tickets',
+        'ticket',
+        `ticket.id = (
+         SELECT t.id
+         FROM tickets t
+         WHERE t.show_id = show.id
+         ORDER BY t.price ASC
+         LIMIT 1
+      )`,
+      )
+      .where('event.category_id = :categoryId', {
+        categoryId: event.category_id,
+      })
+      .andWhere('event.id != :eventId', { eventId: event.id })
+      .orderBy('RAND()')
+      .limit(5)
+      .getMany();
+
+    // Nhóm events theo category
+    const categoriesMap: Record<number, CategoryResponse> = {};
+
+    events.forEach((event) => {
+      const category = event.category;
+
+      if (!categoriesMap[category.id]) {
+        categoriesMap[category.id] = {
+          cateId: category.id,
+          code: category.name,
+          title: {
+            en: category.name,
+            vi: category.name,
+          },
+          events: [],
+        };
+      }
+
+      const firstShow = event.shows[0];
+      const minTicket = firstShow?.tickets[0];
+
+      categoriesMap[category.id].events.push({
+        id: event.id,
+        name: event.name,
+        imageUrl: event.thumbnail,
+        orgLogoUrl: event.org_thumbnail,
+        day: firstShow?.time_start?.toISOString() ?? null,
+        price: minTicket?.price ?? null,
+        deeplink: event.settings[0]?.link,
+        isFree: (minTicket?.price ?? 0) === 0,
+      });
+    });
+
+    return Object.values(categoriesMap);
   }
 }
