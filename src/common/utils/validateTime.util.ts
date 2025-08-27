@@ -25,3 +25,35 @@ export function validateTicketTimes(
     throw new BadRequestException(`Ticket start_time must be earlier than ticket end_time`);
   }
 }
+
+// Validate số lượng vé theo yêu cầu:
+// - min_ticket <= max_ticket
+// - min_ticket, max_ticket <= total_ticket
+export function validateTicketQuantities(
+  minTicket: number | undefined,
+  maxTicket: number | undefined,
+  totalTicket: number
+) {
+  // total_ticket đã được @Min(1) ở DTO, nhưng vẫn phòng vệ
+  if (typeof totalTicket !== 'number' || totalTicket < 1) {
+    throw new BadRequestException(`total_ticket must be a positive number`);
+  }
+
+  if (typeof minTicket === 'number' && typeof maxTicket === 'number') {
+    if (minTicket > maxTicket) {
+      throw new BadRequestException(`min_ticket must be less than or equal to max_ticket`);
+    }
+  }
+
+  if (typeof minTicket === 'number') {
+    if (minTicket > totalTicket) {
+      throw new BadRequestException(`min_ticket must be less than or equal to total_ticket`);
+    }
+  }
+
+  if (typeof maxTicket === 'number') {
+    if (maxTicket > totalTicket) {
+      throw new BadRequestException(`max_ticket must be less than or equal to total_ticket`);
+    }
+  }
+}

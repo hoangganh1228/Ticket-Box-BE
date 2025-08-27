@@ -4,7 +4,7 @@ import { Shows } from 'src/database/entities/Shows';
 import { ShowsRepository } from './shows.repository';
 import { Tickets } from 'src/database/entities/Tickets';
 import { CreateShowWithTicketsDto } from './dto/create-show.dto';
-import { validateShowTimes, validateTicketTimes } from 'src/common/utils/validateTime.util';
+import { validateShowTimes, validateTicketTimes, validateTicketQuantities } from 'src/common/utils/validateTime.util';
 
 @Injectable()
 export class ShowsService {
@@ -63,7 +63,7 @@ export class ShowsService {
         // 2.2) Upsert tickets
         for (const ticketDto of (showDto.ticketTypes || [])) {
           validateTicketTimes(showDto.start_time!, showDto.end_time!, ticketDto.start_time!, ticketDto.end_time!);
-  
+          validateTicketQuantities(ticketDto.min_ticket, ticketDto.max_ticket, ticketDto.total_ticket);
           if (ticketDto.id) {
             const { id: ticketId, ...rest } = ticketDto;
             await qr.manager.update(Tickets, ticketId, rest);
