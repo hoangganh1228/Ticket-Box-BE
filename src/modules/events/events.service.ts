@@ -103,7 +103,7 @@ export class EventsService extends BaseService<Events> {
   async publish(eventId: number) {
     const event = await this.eventsRepo.findById(eventId);
     if(!event) throw new NotFoundException(`Event with id "${eventId}" not found`);
-    event.status = ApprovalStatus.APPROVED;
+    event.status = ApprovalStatus.PENDING;
     return this.eventsRepo.update(eventId, event);
   }
 
@@ -195,6 +195,47 @@ export class EventsService extends BaseService<Events> {
   async getPaymentInfo(eventId: number) {
     await this.eventsRepo.findById(eventId);
     return this.paymentRepo.findByEventId(eventId);
+  }
+
+  async getDraftEvents() {
+    return this.eventsRepo.findAll({ where: { status: ApprovalStatus.DRAFT } });
+  }
+
+  async getUpcomingEvents() {
+    const now = new Date();
+    const events = await this.eventsRepo.findAll({
+      relations: { shows: true },
+      order: { shows: { time_start: 'ASC' } }, // để shows[0] là show đầu tiên
+      select: {
+        id: true, name: true, thumbnail: true, banner: true, slug: true, status: true,
+        shows: { time_start: true, time_end: true, id: true, event_id: true }
+      } as any,
+    });
+    return events.filter(e => e.shows?.length && new Date(e.shows[0].time_start) > now);
+  }
+  
+  async getPastEvents() {
+    const now = new Date();
+    const events = await this.eventsRepo.findAll({
+      relations: { shows: true },
+      order: { shows: { time_start: 'ASC' } },
+      select: {
+        id: true, name: true, thumbnail: true, banner: true, slug: true, status: true,
+        shows: { time_start: true, time_end: true, id: true, event_id: true }
+      } as any,
+    });
+  
+    const getLastEnd = (shows: { time_start: Date; time_end?: Date }[]) => {
+      const sorted = [...shows].sort((a,b) => +new Date(a.time_start) - +new Date(b.time_start));
+      const last = sorted[sorted.length - 1];
+      return last.time_end ?? last.time_start;
+    };
+  
+    return events.filter(e => e.shows?.length && new Date(getLastEnd(e.shows)) < now);
+  }
+
+  async getPendingEvents() {
+    return this.eventsRepo.findAll({ where: { status: ApprovalStatus.PENDING } });
   }
 
 
