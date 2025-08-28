@@ -314,26 +314,58 @@ export class EventRepository extends BaseRepository<Events> {
     };
   }
 
-  async searchEvents(q, page, limit, skip) {
-    const [results, total] = await this.eventRepo.findAndCount({
-      where: [{ name: ILike(`%${q}%`) }],
-      // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
-      skip,
-      // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
-      take: limit,
-    });
+  async searchEvents(
+    q: string,
+    page: number,
+    limit: number,
+    skip: number,
+  ): Promise<any> {
+    const qb = await this.eventRepo
+      .createQueryBuilder('event')
+      .innerJoin('event.category', 'category')
+      .innerJoin('event.settings', 'setting')
+      .innerJoin(
+        'event.shows',
+        'show',
+        `show.time_start = (
+        SELECT s.time_start
+        FROM shows s
+        WHERE s.event_id = event.id
+        ORDER BY s.time_start ASC
+        LIMIT 1
+    )`,
+      )
+      .innerJoin(
+        'show.tickets',
+        'ticket',
+        `ticket.id = (
+         SELECT t.id
+         FROM tickets t
+         WHERE t.show_id = show.id
+         ORDER BY t.price ASC
+         LIMIT 1
+      )`,
+      )
+      .select([
+        'event.id AS event_id',
+        'event.name AS event_name',
+        'event.thumbnail AS event_thumbnail',
+        'event.banner AS event_banner',
+        'event.slug AS event_slug',
+        'show.id AS show_id',
+        'show.time_start AS day',
+        'show.time_end AS day_end',
+        'ticket.id AS ticket_id',
+        'ticket.price AS ticket_price',
+        'ticket.is_free AS isFree',
+        'setting.link AS deeplink',
+      ])
+      .where('LOWER(event.name) LIKE LOWER(:name)', { name: `%${q}%` })
+      .skip(skip)
+      .take(limit)
+      .getRawMany();
 
-    return {
-      results,
-      pagination: {
-        total,
-        // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
-        page,
-        // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
-        limit,
-        totalPages: Math.ceil(total / limit),
-      },
-    };
+    return qb;
   }
 
   async getEventDetail(id: number): Promise<any> {
