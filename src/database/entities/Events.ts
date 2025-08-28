@@ -44,10 +44,6 @@ export class Events {
     default: ApprovalStatus.PENDING,
   })
   status: ApprovalStatus;
-  @Column({ type: 'datetime', nullable: true })
-  start_time: Date;
-  @Column({ type: 'datetime', nullable: true })
-  end_time: Date;
   @Column({ length: 255, nullable: true })
   name_address: string;
 
@@ -83,6 +79,9 @@ export class Events {
 
   @Column({ type: 'boolean', default: false })
   is_trending: boolean;
+
+  @Column({ length: 250, nullable: true })
+  videoUrl: string;
 
   @Column({ type: 'timestamp', default: () => 'CURRENT_TIMESTAMP' })
   created_at: Date;

@@ -12,4 +12,8 @@ export class CategoryRepository extends BaseRepository<Categories> {
   ) {
     super(categoryRepo);
   }
+
+  async getCategories(): Promise<Categories[]> {
+    return this.categoryRepo.find({});
+  }
 }
