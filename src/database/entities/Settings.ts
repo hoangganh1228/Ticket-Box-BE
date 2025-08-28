@@ -30,6 +30,9 @@ export class Settings {
   link: string;
 
   @Column({ length: 255, nullable: true })
+  url: string;
+
+  @Column({ length: 255, nullable: true })
   slug: string;
 
   @Column({ type: 'timestamp', default: () => 'CURRENT_TIMESTAMP' })

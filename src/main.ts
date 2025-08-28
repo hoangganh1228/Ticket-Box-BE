@@ -11,8 +11,13 @@ async function bootstrap() {
   app.use(helmet());
   app.use(cookieParser())
   app.enableCors({ origin: true, credentials: true });
-  app.useGlobalInterceptors(new ClassSerializerInterceptor(app.get(Reflector)))
-  app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidUnknownValues: false, transform: true }))
+
+  app.useGlobalPipes(new ValidationPipe({ 
+    whitelist: true, 
+    forbidUnknownValues: false, 
+    transform: true,
+    transformOptions: { enableImplicitConversion: true }
+  }))
   app.useGlobalFilters(new HttpExceptionFilter());
 
 

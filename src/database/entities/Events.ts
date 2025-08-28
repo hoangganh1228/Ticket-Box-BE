@@ -38,10 +38,11 @@ export class Events {
 
   @Column({ type: 'enum', enum: ['offline', 'online'] })
   type: 'offline' | 'online';
+
   @Column({
     type: 'enum',
     enum: ApprovalStatus,
-    default: ApprovalStatus.PENDING,
+    default: ApprovalStatus.DRAFT,
   })
   status: ApprovalStatus;
   @Column({ length: 255, nullable: true })

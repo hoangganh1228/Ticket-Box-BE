@@ -21,12 +21,17 @@ import { PermissionEventModule } from './modules/permission-event/permission-eve
 import { EventRoleModule } from './modules/event-role/event-role.module';
 import { EventRolePermissionModule } from './modules/event-role-permission/event-role-permission.module';
 import { PermissionsModule } from './modules/permissions/permissions.module';
+import { ShowsModule } from './modules/shows/shows.module';
+import { TicketsModule } from './modules/tickets/tickets.module';
+import cloudinaryConfig from './config/cloudinary.config';
+import { CloudinaryModule } from './common/cloudinary/cloudinary.module';
 
 @Module({
   imports: [
     ConfigModule.forRoot({
       isGlobal: true,
       envFilePath: ['.env'],
+      load: [cloudinaryConfig],
     }),
     DatabaseModule,
     UsersModule,
@@ -39,6 +44,9 @@ import { PermissionsModule } from './modules/permissions/permissions.module';
     EventRoleModule,
     EventRolePermissionModule,
     PermissionsModule,
+    ShowsModule,
+    TicketsModule,
+    CloudinaryModule,
   ],
   controllers: [AppController],
   providers: [

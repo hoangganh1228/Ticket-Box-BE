@@ -39,6 +39,12 @@ export class Tickets {
   @Column({ length: 50, unique: true, nullable: true })
   slug: string;
 
+  @Column({ type: 'datetime', nullable: true })
+  start_time: Date;
+
+  @Column({ type: 'datetime', nullable: true })
+  end_time: Date;
+
   @Column({ type: 'bool', nullable: true })
   is_free: boolean;
 
@@ -48,7 +54,7 @@ export class Tickets {
   @Column({ type: 'timestamp', default: () => 'CURRENT_TIMESTAMP' })
   updated_at: Date;
 
-  @ManyToOne(() => Shows, (show) => show.tickets)
+  @ManyToOne(() => Shows, (show) => show.tickets, { onDelete: 'CASCADE' })
   @JoinColumn({ name: 'show_id' })
   show: Shows;
 }
