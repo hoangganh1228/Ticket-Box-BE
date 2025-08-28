@@ -20,6 +20,7 @@ import { EventMembershipModule } from './modules/event-membership/event-membersh
 import { PermissionEventModule } from './modules/permission-event/permission-event.module';
 import { EventRoleModule } from './modules/event-role/event-role.module';
 import { EventRolePermissionModule } from './modules/event-role-permission/event-role-permission.module';
+import { PermissionsModule } from './modules/permissions/permissions.module';
 
 @Module({
   imports: [
@@ -37,6 +38,7 @@ import { EventRolePermissionModule } from './modules/event-role-permission/event
     PermissionEventModule,
     EventRoleModule,
     EventRolePermissionModule,
+    PermissionsModule,
   ],
   controllers: [AppController],
   providers: [

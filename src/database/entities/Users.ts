@@ -1,11 +1,11 @@
 import { Entity, PrimaryGeneratedColumn, Column, OneToMany } from 'typeorm';
-import { UserRoles } from './UserRoles';
 import { Orders } from './Orders';
 import { Payments } from './Payments';
 import { EventMemberships } from './EventMemberships';
 import { Events } from './Events';
 import { USER_GENDER } from '../../common/enums/user.enum';
 import { Exclude } from 'class-transformer';
+import { Roles } from './Roles';
 
 @Entity('users')
 export class Users {
@@ -23,6 +23,8 @@ export class Users {
 
   @Column({ length: 50, unique: true, nullable: true })
   slug: string;
+  @Column({ nullable: true })
+  role_id: number;
 
   @Column({ length: 255 })
   @Exclude()
@@ -47,8 +49,8 @@ export class Users {
   @Column({ type: 'timestamp', default: () => 'CURRENT_TIMESTAMP' })
   updated_at: Date;
 
-  @OneToMany(() => UserRoles, (userRole) => userRole.user)
-  userRoles: UserRoles[];
+  @OneToMany(() => Roles, (role) => role.id)
+  role: Roles;
 
   @OneToMany(() => Orders, (order) => order.user)
   orders: Orders[];

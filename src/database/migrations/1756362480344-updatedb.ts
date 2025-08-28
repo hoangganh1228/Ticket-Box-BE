@@ -1,20 +1,21 @@
 import { MigrationInterface, QueryRunner } from "typeorm";
 
-export class Updatedb1755506639781 implements MigrationInterface {
-    name = 'Updatedb1755506639781'
+export class Updatedb1756362480344 implements MigrationInterface {
+    name = 'Updatedb1756362480344'
 
     public async up(queryRunner: QueryRunner): Promise<void> {
-        await queryRunner.query(`ALTER TABLE \`event_memberships\` CHANGE \`id\` \`id\` int NOT NULL`);
-        await queryRunner.query(`ALTER TABLE \`event_memberships\` DROP PRIMARY KEY`);
-        await queryRunner.query(`ALTER TABLE \`event_memberships\` ADD PRIMARY KEY (\`id\`, \`user_id\`, \`event_id\`)`);
-        await queryRunner.query(`ALTER TABLE \`event_memberships\` CHANGE \`id\` \`id\` int NOT NULL AUTO_INCREMENT`);
-        await queryRunner.query(`ALTER TABLE \`event_memberships\` DROP COLUMN \`role_id\``);
         await queryRunner.query(`ALTER TABLE \`roles\` CHANGE \`code\` \`code\` varchar(255) NULL`);
         await queryRunner.query(`ALTER TABLE \`roles\` CHANGE \`display_name\` \`display_name\` varchar(255) NULL`);
         await queryRunner.query(`ALTER TABLE \`roles\` CHANGE \`created_at\` \`created_at\` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP`);
         await queryRunner.query(`ALTER TABLE \`roles\` CHANGE \`updated_at\` \`updated_at\` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP`);
-        await queryRunner.query(`ALTER TABLE \`user_roles\` CHANGE \`created_at\` \`created_at\` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP`);
-        await queryRunner.query(`ALTER TABLE \`user_roles\` CHANGE \`updated_at\` \`updated_at\` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP`);
+        await queryRunner.query(`ALTER TABLE \`permissions\` CHANGE \`route_code\` \`route_code\` varchar(255) NULL`);
+        await queryRunner.query(`ALTER TABLE \`permissions\` CHANGE \`path\` \`path\` varchar(255) NULL`);
+        await queryRunner.query(`ALTER TABLE \`permissions\` CHANGE \`method\` \`method\` varchar(255) NULL`);
+        await queryRunner.query(`ALTER TABLE \`permissions\` CHANGE \`display_name\` \`display_name\` varchar(255) NULL`);
+        await queryRunner.query(`ALTER TABLE \`permissions\` CHANGE \`created_at\` \`created_at\` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP`);
+        await queryRunner.query(`ALTER TABLE \`permissions\` CHANGE \`updated_at\` \`updated_at\` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP`);
+        await queryRunner.query(`ALTER TABLE \`user_role_permissions\` CHANGE \`created_at\` \`created_at\` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP`);
+        await queryRunner.query(`ALTER TABLE \`user_role_permissions\` CHANGE \`updated_at\` \`updated_at\` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP`);
         await queryRunner.query(`ALTER TABLE \`categories\` CHANGE \`created_at\` \`created_at\` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP`);
         await queryRunner.query(`ALTER TABLE \`categories\` CHANGE \`updated_at\` \`updated_at\` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP`);
         await queryRunner.query(`ALTER TABLE \`tickets\` CHANGE \`description\` \`description\` varchar(250) NULL`);
@@ -44,18 +45,6 @@ export class Updatedb1755506639781 implements MigrationInterface {
         await queryRunner.query(`ALTER TABLE \`event_roles\` CHANGE \`display_name\` \`display_name\` varchar(255) NULL`);
         await queryRunner.query(`ALTER TABLE \`event_roles\` CHANGE \`created_at\` \`created_at\` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP`);
         await queryRunner.query(`ALTER TABLE \`event_roles\` CHANGE \`updated_at\` \`updated_at\` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP`);
-        await queryRunner.query(`ALTER TABLE \`event_memberships\` DROP FOREIGN KEY \`FK_02ef511b12992ff3a969b3905d0\``);
-        await queryRunner.query(`ALTER TABLE \`event_memberships\` DROP FOREIGN KEY \`FK_dd855a362bfd8662c1fb4aa5380\``);
-        await queryRunner.query(`ALTER TABLE \`event_memberships\` DROP FOREIGN KEY \`FK_318aabc5dbc74da9c8600f7737e\``);
-        await queryRunner.query(`ALTER TABLE \`event_memberships\` CHANGE \`id\` \`id\` int NOT NULL`);
-        await queryRunner.query(`ALTER TABLE \`event_memberships\` DROP PRIMARY KEY`);
-        await queryRunner.query(`ALTER TABLE \`event_memberships\` ADD PRIMARY KEY (\`id\`, \`event_id\`)`);
-        await queryRunner.query(`ALTER TABLE \`event_memberships\` CHANGE \`id\` \`id\` int NOT NULL AUTO_INCREMENT`);
-        await queryRunner.query(`ALTER TABLE \`event_memberships\` CHANGE \`id\` \`id\` int NOT NULL`);
-        await queryRunner.query(`ALTER TABLE \`event_memberships\` DROP PRIMARY KEY`);
-        await queryRunner.query(`ALTER TABLE \`event_memberships\` ADD PRIMARY KEY (\`id\`)`);
-        await queryRunner.query(`ALTER TABLE \`event_memberships\` CHANGE \`id\` \`id\` int NOT NULL AUTO_INCREMENT`);
-        await queryRunner.query(`ALTER TABLE \`event_memberships\` CHANGE \`event_role_id\` \`event_role_id\` int NOT NULL`);
         await queryRunner.query(`ALTER TABLE \`event_memberships\` CHANGE \`joined_at\` \`joined_at\` datetime NULL`);
         await queryRunner.query(`ALTER TABLE \`events\` CHANGE \`description\` \`description\` text NULL`);
         await queryRunner.query(`ALTER TABLE \`events\` CHANGE \`thumbnail\` \`thumbnail\` varchar(250) NULL`);
@@ -85,33 +74,21 @@ export class Updatedb1755506639781 implements MigrationInterface {
         await queryRunner.query(`ALTER TABLE \`users\` CHANGE \`username\` \`username\` varchar(255) NULL`);
         await queryRunner.query(`ALTER TABLE \`users\` CHANGE \`phone\` \`phone\` varchar(30) NULL`);
         await queryRunner.query(`ALTER TABLE \`users\` CHANGE \`slug\` \`slug\` varchar(50) NULL`);
+        await queryRunner.query(`ALTER TABLE \`users\` CHANGE \`role_id\` \`role_id\` int NULL`);
         await queryRunner.query(`ALTER TABLE \`users\` CHANGE \`gender\` \`gender\` enum ('male', 'female', 'other') NULL`);
         await queryRunner.query(`ALTER TABLE \`users\` CHANGE \`date_of_birth\` \`date_of_birth\` date NULL`);
         await queryRunner.query(`ALTER TABLE \`users\` CHANGE \`created_at\` \`created_at\` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP`);
         await queryRunner.query(`ALTER TABLE \`users\` CHANGE \`updated_at\` \`updated_at\` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP`);
-        await queryRunner.query(`ALTER TABLE \`permission_event\` CHANGE \`display_name\` \`display_name\` varchar(255) NULL`);
-        await queryRunner.query(`ALTER TABLE \`permission_event\` CHANGE \`code\` \`code\` varchar(255) NULL`);
-        await queryRunner.query(`ALTER TABLE \`permission_event\` CHANGE \`created_at\` \`created_at\` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP`);
-        await queryRunner.query(`ALTER TABLE \`permission_event\` CHANGE \`updated_at\` \`updated_at\` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP`);
         await queryRunner.query(`ALTER TABLE \`payments\` ADD CONSTRAINT \`FK_f08b71380816f776522a404335e\` FOREIGN KEY (\`event_id\`) REFERENCES \`events\`(\`id\`) ON DELETE NO ACTION ON UPDATE NO ACTION`);
-        await queryRunner.query(`ALTER TABLE \`event_memberships\` ADD CONSTRAINT \`FK_02ef511b12992ff3a969b3905d0\` FOREIGN KEY (\`user_id\`) REFERENCES \`users\`(\`id\`) ON DELETE NO ACTION ON UPDATE NO ACTION`);
-        await queryRunner.query(`ALTER TABLE \`event_memberships\` ADD CONSTRAINT \`FK_dd855a362bfd8662c1fb4aa5380\` FOREIGN KEY (\`event_id\`) REFERENCES \`events\`(\`id\`) ON DELETE NO ACTION ON UPDATE NO ACTION`);
-        await queryRunner.query(`ALTER TABLE \`event_memberships\` ADD CONSTRAINT \`FK_318aabc5dbc74da9c8600f7737e\` FOREIGN KEY (\`event_role_id\`) REFERENCES \`event_roles\`(\`id\`) ON DELETE NO ACTION ON UPDATE NO ACTION`);
     }
 
     public async down(queryRunner: QueryRunner): Promise<void> {
-        await queryRunner.query(`ALTER TABLE \`event_memberships\` DROP FOREIGN KEY \`FK_318aabc5dbc74da9c8600f7737e\``);
-        await queryRunner.query(`ALTER TABLE \`event_memberships\` DROP FOREIGN KEY \`FK_dd855a362bfd8662c1fb4aa5380\``);
-        await queryRunner.query(`ALTER TABLE \`event_memberships\` DROP FOREIGN KEY \`FK_02ef511b12992ff3a969b3905d0\``);
         await queryRunner.query(`ALTER TABLE \`payments\` DROP FOREIGN KEY \`FK_f08b71380816f776522a404335e\``);
-        await queryRunner.query(`ALTER TABLE \`permission_event\` CHANGE \`updated_at\` \`updated_at\` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP()`);
-        await queryRunner.query(`ALTER TABLE \`permission_event\` CHANGE \`created_at\` \`created_at\` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP()`);
-        await queryRunner.query(`ALTER TABLE \`permission_event\` CHANGE \`code\` \`code\` varchar(255) NULL DEFAULT 'NULL'`);
-        await queryRunner.query(`ALTER TABLE \`permission_event\` CHANGE \`display_name\` \`display_name\` varchar(255) NULL DEFAULT 'NULL'`);
         await queryRunner.query(`ALTER TABLE \`users\` CHANGE \`updated_at\` \`updated_at\` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP()`);
         await queryRunner.query(`ALTER TABLE \`users\` CHANGE \`created_at\` \`created_at\` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP()`);
         await queryRunner.query(`ALTER TABLE \`users\` CHANGE \`date_of_birth\` \`date_of_birth\` date NULL DEFAULT 'NULL'`);
         await queryRunner.query(`ALTER TABLE \`users\` CHANGE \`gender\` \`gender\` enum ('male', 'female', 'other') NULL DEFAULT 'NULL'`);
+        await queryRunner.query(`ALTER TABLE \`users\` CHANGE \`role_id\` \`role_id\` int NULL DEFAULT 'NULL'`);
         await queryRunner.query(`ALTER TABLE \`users\` CHANGE \`slug\` \`slug\` varchar(50) NULL DEFAULT 'NULL'`);
         await queryRunner.query(`ALTER TABLE \`users\` CHANGE \`phone\` \`phone\` varchar(30) NULL DEFAULT 'NULL'`);
         await queryRunner.query(`ALTER TABLE \`users\` CHANGE \`username\` \`username\` varchar(255) NULL DEFAULT 'NULL'`);
@@ -141,18 +118,6 @@ export class Updatedb1755506639781 implements MigrationInterface {
         await queryRunner.query(`ALTER TABLE \`events\` CHANGE \`thumbnail\` \`thumbnail\` varchar(250) NULL DEFAULT 'NULL'`);
         await queryRunner.query(`ALTER TABLE \`events\` CHANGE \`description\` \`description\` text NULL DEFAULT 'NULL'`);
         await queryRunner.query(`ALTER TABLE \`event_memberships\` CHANGE \`joined_at\` \`joined_at\` datetime NULL DEFAULT 'NULL'`);
-        await queryRunner.query(`ALTER TABLE \`event_memberships\` CHANGE \`event_role_id\` \`event_role_id\` int NULL DEFAULT 'NULL'`);
-        await queryRunner.query(`ALTER TABLE \`event_memberships\` CHANGE \`id\` \`id\` int NOT NULL`);
-        await queryRunner.query(`ALTER TABLE \`event_memberships\` DROP PRIMARY KEY`);
-        await queryRunner.query(`ALTER TABLE \`event_memberships\` ADD PRIMARY KEY (\`id\`, \`event_id\`)`);
-        await queryRunner.query(`ALTER TABLE \`event_memberships\` CHANGE \`id\` \`id\` int NOT NULL AUTO_INCREMENT`);
-        await queryRunner.query(`ALTER TABLE \`event_memberships\` CHANGE \`id\` \`id\` int NOT NULL`);
-        await queryRunner.query(`ALTER TABLE \`event_memberships\` DROP PRIMARY KEY`);
-        await queryRunner.query(`ALTER TABLE \`event_memberships\` ADD PRIMARY KEY (\`id\`, \`user_id\`, \`event_id\`)`);
-        await queryRunner.query(`ALTER TABLE \`event_memberships\` CHANGE \`id\` \`id\` int NOT NULL AUTO_INCREMENT`);
-        await queryRunner.query(`ALTER TABLE \`event_memberships\` ADD CONSTRAINT \`FK_318aabc5dbc74da9c8600f7737e\` FOREIGN KEY (\`event_role_id\`) REFERENCES \`event_roles\`(\`id\`) ON DELETE NO ACTION ON UPDATE NO ACTION`);
-        await queryRunner.query(`ALTER TABLE \`event_memberships\` ADD CONSTRAINT \`FK_dd855a362bfd8662c1fb4aa5380\` FOREIGN KEY (\`event_id\`) REFERENCES \`events\`(\`id\`) ON DELETE NO ACTION ON UPDATE NO ACTION`);
-        await queryRunner.query(`ALTER TABLE \`event_memberships\` ADD CONSTRAINT \`FK_02ef511b12992ff3a969b3905d0\` FOREIGN KEY (\`user_id\`) REFERENCES \`users\`(\`id\`) ON DELETE NO ACTION ON UPDATE NO ACTION`);
         await queryRunner.query(`ALTER TABLE \`event_roles\` CHANGE \`updated_at\` \`updated_at\` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP()`);
         await queryRunner.query(`ALTER TABLE \`event_roles\` CHANGE \`created_at\` \`created_at\` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP()`);
         await queryRunner.query(`ALTER TABLE \`event_roles\` CHANGE \`display_name\` \`display_name\` varchar(255) NULL DEFAULT 'NULL'`);
@@ -182,17 +147,18 @@ export class Updatedb1755506639781 implements MigrationInterface {
         await queryRunner.query(`ALTER TABLE \`tickets\` CHANGE \`description\` \`description\` varchar(250) NULL DEFAULT 'NULL'`);
         await queryRunner.query(`ALTER TABLE \`categories\` CHANGE \`updated_at\` \`updated_at\` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP()`);
         await queryRunner.query(`ALTER TABLE \`categories\` CHANGE \`created_at\` \`created_at\` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP()`);
-        await queryRunner.query(`ALTER TABLE \`user_roles\` CHANGE \`updated_at\` \`updated_at\` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP()`);
-        await queryRunner.query(`ALTER TABLE \`user_roles\` CHANGE \`created_at\` \`created_at\` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP()`);
+        await queryRunner.query(`ALTER TABLE \`user_role_permissions\` CHANGE \`updated_at\` \`updated_at\` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP()`);
+        await queryRunner.query(`ALTER TABLE \`user_role_permissions\` CHANGE \`created_at\` \`created_at\` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP()`);
+        await queryRunner.query(`ALTER TABLE \`permissions\` CHANGE \`updated_at\` \`updated_at\` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP()`);
+        await queryRunner.query(`ALTER TABLE \`permissions\` CHANGE \`created_at\` \`created_at\` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP()`);
+        await queryRunner.query(`ALTER TABLE \`permissions\` CHANGE \`display_name\` \`display_name\` varchar(255) NULL DEFAULT 'NULL'`);
+        await queryRunner.query(`ALTER TABLE \`permissions\` CHANGE \`method\` \`method\` varchar(255) NULL DEFAULT 'NULL'`);
+        await queryRunner.query(`ALTER TABLE \`permissions\` CHANGE \`path\` \`path\` varchar(255) NULL DEFAULT 'NULL'`);
+        await queryRunner.query(`ALTER TABLE \`permissions\` CHANGE \`route_code\` \`route_code\` varchar(255) NULL DEFAULT 'NULL'`);
         await queryRunner.query(`ALTER TABLE \`roles\` CHANGE \`updated_at\` \`updated_at\` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP()`);
         await queryRunner.query(`ALTER TABLE \`roles\` CHANGE \`created_at\` \`created_at\` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP()`);
         await queryRunner.query(`ALTER TABLE \`roles\` CHANGE \`display_name\` \`display_name\` varchar(255) NULL DEFAULT 'NULL'`);
         await queryRunner.query(`ALTER TABLE \`roles\` CHANGE \`code\` \`code\` varchar(255) NULL DEFAULT 'NULL'`);
-        await queryRunner.query(`ALTER TABLE \`event_memberships\` ADD \`role_id\` int NOT NULL`);
-        await queryRunner.query(`ALTER TABLE \`event_memberships\` CHANGE \`id\` \`id\` int NOT NULL`);
-        await queryRunner.query(`ALTER TABLE \`event_memberships\` DROP PRIMARY KEY`);
-        await queryRunner.query(`ALTER TABLE \`event_memberships\` ADD PRIMARY KEY (\`id\`, \`user_id\`, \`event_id\`, \`role_id\`)`);
-        await queryRunner.query(`ALTER TABLE \`event_memberships\` CHANGE \`id\` \`id\` int NOT NULL AUTO_INCREMENT`);
     }
 
 }

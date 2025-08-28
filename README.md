@@ -1,6 +1,7 @@
 # 🚀 NestJS Base Project
 
-A modern, production-ready base project built with **NestJS** framework, featuring **TypeORM** for robust database management and **JWT** authentication for secure user sessions.
+A modern, production-ready base project built with **NestJS** framework, featuring **TypeORM** for robust database
+management and **JWT** authentication for secure user sessions.
 
 ## 📋 Table of Contents
 
@@ -78,22 +79,32 @@ This project uses **TypeORM** for seamless database schema management.
 **Generate empty migration file:**
 
 **Auto-generate migration from entity changes:**
+
 ```bash
 yarn migration:generate --name=MigrationName
 ```
+
 > This compares your entities with the current database schema and creates the necessary changes.
 
 ### Running Migrations
 
 **Execute all pending migrations:**
+
 ```bash
 yarn migration:run
 ```
 
 **Rollback the last migration:**
+
 ```bash
 yarn migration:revert
 ```
+
+**seed data**
+
+```bashyarn seed
+yarn migration:seed
+``` 
 
 > ⚠️ **Warning**: Always backup your database before running migrations in production!
 
@@ -121,36 +132,41 @@ yarn test:e2e
 
 This project provides several convenient scripts:
 
-| Command | Description |
-|---------|-------------|
-| `yarn build` | Compiles TypeScript code into JavaScript. |
-| `yarn format` | Formats the source code with Prettier. |
-| `yarn start:dev` | Runs the application in development mode with file watching. |
-| `yarn start:prod` | Runs the compiled application in production mode. |
+| Command            | Description                                                                    |
+|--------------------|--------------------------------------------------------------------------------|
+| `yarn build`       | Compiles TypeScript code into JavaScript.                                      |
+| `yarn format`      | Formats the source code with Prettier.                                         |
+| `yarn start:dev`   | Runs the application in development mode with file watching.                   |
+| `yarn start:prod`  | Runs the compiled application in production mode.                              |
 | `yarn migration:*` | Commands for creating, generating, running, and reverting database migrations. |
-| `yarn lint` | Lints the source code and automatically fixes issues. |
-| `yarn test:*` | Commands for running various types of tests. |
+| `yarn lint`        | Lints the source code and automatically fixes issues.                          |
+| `yarn test:*`      | Commands for running various types of tests.                                   |
 
 ## 🔧 Key Dependencies
 
 ### Core Framework
+
 - **NestJS** (`@nestjs/common`, `@nestjs/core`, `@nestjs/platform-express`) - Progressive Node.js framework
 - **TypeScript** - Strongly typed JavaScript
 
 ### Database & ORM
+
 - **TypeORM** (`@nestjs/typeorm`, `typeorm`) - Object-Relational Mapping for TypeScript
 - **MySQL** - Relational database system
 
 ### Authentication & Security
+
 - **JWT** (`@nestjs/jwt`, `passport-jwt`) - JSON Web Token implementation
 - **bcrypt** - Password hashing library
 - **Passport** - Authentication middleware
 
 ### Validation & Transformation
+
 - **class-validator** - Decorator-based validation
 - **class-transformer** - Object transformation utilities
 
 ### Development Tools
+
 - **Jest** - Testing framework
 - **Prettier** - Code formatting
 - **ESLint** - Code linting

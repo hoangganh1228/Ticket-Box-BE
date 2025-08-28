@@ -1,3 +1,5 @@
-export const ROLE_ENUMS = {
-  ADMIN: "admin",
-}
+export const Roles = {
+  SUPER_ADMIN: 'super_admin',
+  ADMIN: 'admin',
+  USER: 'user',
+};

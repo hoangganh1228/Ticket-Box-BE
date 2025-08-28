@@ -12,16 +12,16 @@ export class EventRolePermissionController {
   constructor(
     private readonly eventRolePermissionService: EventRolePermissionService,
   ) { }
-  @Post()
-  create(
-    @Param('eventRoleId') eventRoleId: string,
-    @Body() createEventRolePermissionDto: CreateEventRolePermissionDto,
-  ) {
-    return this.eventRolePermissionService.createOrUpdateEventRolePermissions(
-      eventRoleId,
-      createEventRolePermissionDto,
-    );
-  }
+  // @Post()
+  // create(
+  //   @Param('eventRoleId') eventRoleId: string,
+  //   @Body() createEventRolePermissionDto: CreateEventRolePermissionDto,
+  // ) {
+  //   return this.eventRolePermissionService.createOrUpdateEventRolePermissions(
+  //     eventRoleId,
+  //     createEventRolePermissionDto,
+  //   );
+  // }
   @UseGuards(JwtAccessGuard, PermissionsGuard)
   @CheckPermissions(PermissionCode.SCAN_TICKET)
   @Put()

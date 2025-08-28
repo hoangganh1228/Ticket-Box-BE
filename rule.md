@@ -89,13 +89,31 @@ POST /events/:eventId/members/:userId/change-role
 
 
 ---------
+
 - list danh sách các role
-- list danh sách tất cả permission 
-- list danh sách các permission đang có trong role 
+- list danh sách tất cả permission
+- list danh sách các permission đang có trong role
 - hiển thị dạng checkbox
 
 -------
+
 - quản lý
 - quản trị viên
 - nhân viên
-- chủ sự kiện 
+- chủ sự kiện
+
+- -----------
+**-- phân quyền cho user**
+
+- kiểm tra danh sách các route (route_code, path, method, display_name) -> oke
+- insert vào bảng permissions -> oke
+- viết seed cho roles -> oke
+- viết api cho permission -> get all,
+- viết api gán permission vào role
+- viết guard kiểm tra permission trong route
+  **-- phân quyền cho user trong sự kiện**
+- viết api CRUD cho bảng event_roles
+- viết api gán permission vào event_role
+- viết api gán event_role vào user trong sự kiện
+- viết api lấy danh sách permission của user trong sự kiện
+- viết guard kiểm tra permission trong route có kèm event_id

@@ -18,11 +18,9 @@ import { RolesGuard } from 'src/common/guards/roles.guard';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { Roles } from 'src/common/decorators/roles.decorator';
-import { ROLE_ENUMS } from 'src/common/constants/roles.constant';
 
 @Controller('users')
 @UseGuards(JwtAccessGuard, RolesGuard)
-@Roles(ROLE_ENUMS.ADMIN)
 export class UsersController {
   constructor(private readonly usersService: UsersService) {}
 

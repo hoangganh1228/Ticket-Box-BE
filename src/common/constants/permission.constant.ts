@@ -1,0 +1,8 @@
+export const PERMISSION_CODE = {
+  VIEW_ALL_MEMBER_EVENT: 'VIEW_ALL_MEMBER_EVENT',
+  VIEW_ALL_PERMISSION: 'VIEW_ALL_PERMISSION',
+};
+export const PERMISSION_PATH = {
+  PERMISSION: 'permissions',
+  MEMBER_EVENT: 'member-events',
+};

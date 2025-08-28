@@ -24,6 +24,9 @@ export class BaseRepository<T extends ObjectLiteral> {
     const entity = this.repository.create(data);
     return this.repository.save(entity);
   }
+  save(data: any): Promise<T> {
+    return this.repository.save(data);
+  }
 
   update(id: number, data: DeepPartial<T>): Promise<T> {
     return this.repository.save({ ...data, id } as any);

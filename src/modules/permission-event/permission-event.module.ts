@@ -2,11 +2,11 @@ import { Module } from '@nestjs/common';
 import { PermissionEventService } from './permission-event.service';
 import { PermissionEventController } from './permission-event.controller';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { PermissionEvent } from '../../database/entities/PermissionEvent';
+import { Permissions } from '../../database/entities/Permissions';
 import { PermissionEventRepository } from './permission-event.repository';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([PermissionEvent])],
+  imports: [TypeOrmModule.forFeature([Permissions])],
   controllers: [PermissionEventController],
   providers: [PermissionEventService, PermissionEventRepository],
   exports: [PermissionEventService, PermissionEventRepository],

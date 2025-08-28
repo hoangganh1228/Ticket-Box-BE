@@ -1,5 +1,5 @@
 import { Entity, PrimaryGeneratedColumn, Column, OneToMany } from 'typeorm';
-import { UserRoles } from './UserRoles';
+import { UserRolePermissions } from './user_role_permissions';
 
 @Entity('roles')
 export class Roles {
@@ -17,7 +17,9 @@ export class Roles {
 
   @Column({ type: 'timestamp', default: () => 'CURRENT_TIMESTAMP' })
   updated_at: Date;
-
-  @OneToMany(() => UserRoles, (userRole) => userRole.role)
-  userRoles: UserRoles[];
+  @OneToMany(
+    () => UserRolePermissions,
+    (userRolePermissions) => userRolePermissions.role,
+  )
+  userRolePermissions: UserRolePermissions[];
 }

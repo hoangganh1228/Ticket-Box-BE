@@ -11,6 +11,11 @@ import {
 import { EventMembershipService } from './event-membership.service';
 import { CreateEventMembershipDto } from './dto/create-event-membership.dto';
 import { UpdateEventMembershipDto } from './dto/update-event-membership.dto';
+import { PermissionRoute } from '../../common/decorators/permission.decorator';
+import {
+  PERMISSION_CODE,
+  PERMISSION_PATH,
+} from '../../common/constants/permission.constant';
 
 @Controller('/events/:eventId/memberships')
 export class EventMembershipController {
@@ -19,6 +24,12 @@ export class EventMembershipController {
   ) {}
   /* get all members in event */
   @Get()
+  @PermissionRoute(
+    PERMISSION_CODE.VIEW_ALL_MEMBER_EVENT,
+    PERMISSION_PATH.MEMBER_EVENT,
+    'GET',
+    'View all members in event',
+  )
   findAll(
     @Param('eventId') eventId: string,
     @Query('role') role?: string,

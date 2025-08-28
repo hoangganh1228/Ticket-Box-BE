@@ -1,26 +1,19 @@
 import { Injectable } from '@nestjs/common';
 import { CreateRoleDto } from './dto/create-role.dto';
 import { UpdateRoleDto } from './dto/update-role.dto';
+import { BaseService } from '../../common/base/base.service';
+import { Roles } from '../../database/entities/Roles';
+import { RoleRepo } from './role.repo';
 
 @Injectable()
-export class RolesService {
-  create(createRoleDto: CreateRoleDto) {
-    return 'This action adds a new role';
+export class RolesService extends BaseService<Roles> {
+  constructor(private readonly roleRepo: RoleRepo) {
+    super(roleRepo);
   }
-
-  findAll() {
-    return `This action returns all roles`;
-  }
-
-  findOne(id: number) {
-    return `This action returns a #${id} role`;
-  }
-
-  update(id: number, updateRoleDto: UpdateRoleDto) {
-    return `This action updates a #${id} role`;
-  }
-
-  remove(id: number) {
-    return `This action removes a #${id} role`;
+  async addPermissions(id: number, permissions: number[]) {
+    const role = await this.roleRepo.findOne({ where: { id } });
+    if (!role) {
+      throw new Error('Role not found');
+    }
   }
 }
