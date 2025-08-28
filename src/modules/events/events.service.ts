@@ -107,9 +107,6 @@ export class EventsService extends BaseService<Events> {
     return this.eventsRepo.update(eventId, event);
   }
 
-  findAll() {
-    return super.findAll();
-  }
 
   findOne(id: number) {
     return this.eventsRepo.findById(id);
@@ -201,3 +198,4 @@ export class EventsService extends BaseService<Events> {
   }
 
 
+}

@@ -1,14 +1,13 @@
-import { EventFileUploadService } from './../../common/services/uploads/event-file-upload.service';
 import { Controller, Get, Param, Query, Post, Body, Patch, Delete, UseGuards, Req, ParseIntPipe, Put, UseInterceptors, UploadedFiles } from '@nestjs/common';
 import { EventsService } from './events.service';
 import { CreateEventDto } from './dto/create-event.dto';
-import { UpdateEventDto } from './dto/update-event.dto';
 import { JwtAccessGuard } from '../auth/guards/jwt-access.guard';
 import { CreateSettingDto } from './dto/create-setting.dto';
 import { CreatePaymentEventDto } from './dto/create-payment.dto';
 import { FileFieldsInterceptor } from '@nestjs/platform-express';
 import { CloudinaryService } from 'src/common/cloudinary/cloudinary.service';
 import { FileUploadService } from 'src/common/services/file-upload.service';
+import { UpdateEventDto } from './dto/update-event.dto';
 
 @Controller('events')
 export class EventsController {

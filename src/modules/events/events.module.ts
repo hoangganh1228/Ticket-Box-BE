@@ -12,13 +12,12 @@ import { PaymentEvent } from 'src/database/entities/PaymentEvent';
 import { PaymentEventRepository } from './repositories/payment-event.repository';
 import { CloudinaryModule } from 'src/common/cloudinary/cloudinary.module';
 import { FileUploadService } from 'src/common/services/file-upload.service';
-import { EventFileUploadService } from 'src/common/services/uploads/event-file-upload.service';
+
 
 @Module({
   imports: [
     TypeOrmModule.forFeature([Events, Settings, PaymentEvent]),
     CloudinaryModule,
-    EventFileUploadService,
     CategoriesModule
   ],
   controllers: [EventsController],
