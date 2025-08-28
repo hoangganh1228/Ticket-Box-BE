@@ -8,12 +8,14 @@ import { CreatePaymentEventDto } from './dto/create-payment.dto';
 import { FileFieldsInterceptor } from '@nestjs/platform-express';
 import { CloudinaryService } from 'src/common/cloudinary/cloudinary.service';
 import { FileUploadService } from 'src/common/services/file-upload.service';
+import { RedisService } from 'src/common/redis/redis.service';
 
 @Controller('events')
 export class EventsController {
   constructor(
     private readonly eventsService: EventsService,
     private readonly fileUploadService: FileUploadService,
+    private readonly redisService: RedisService,
   ) {}
 
   // @UseGuards(JwtAccessGuard)
@@ -79,10 +81,9 @@ export class EventsController {
     return this.eventsService.findOne(id);
   }
 
-
-  @Delete(':id')
-  remove(@Param('id', ParseIntPipe) id: number) {
-    return this.eventsService.delete(id);
+  @Delete(':slug')
+  remove(@Param('slug') slug: string) {
+    return this.eventsService.deleteBySlug(slug);
   }
 
   @Put('/:eventId/settings')
@@ -93,11 +94,6 @@ export class EventsController {
     return this.eventsService.createSetting(eventId, createSettingDto)
   }
 
-  @Get(':eventId/settings')
-  getSettings(@Param('eventId', ParseIntPipe) eventId: number) {
-    return this.eventsService.getSettings(eventId);
-  }
-
   @Put(':eventId/payment-info') 
   createPaymentInfo(
     @Param('eventId', ParseIntPipe) eventId: number,
@@ -106,8 +102,43 @@ export class EventsController {
     return this.eventsService.createPaymentInfo(eventId, createPaymentDto)
   }
 
+
   @Get(':eventId/payment-info')
   getPaymentInfo(@Param('eventId', ParseIntPipe) eventId: number) {
     return this.eventsService.getPaymentInfo(eventId);
   }
+
+
+  @Get(':eventId/settings')
+  getSettings(@Param('eventId', ParseIntPipe) eventId: number) {
+    return this.eventsService.getSettings(eventId);
+  }
+
+
+  // Test Redis
+  @Get('redis/health')
+  async checkRedisHealth() {
+    const ping = await this.redisService.ping();
+    return {
+      status: ping === 'PONG' ? 'healthy' : 'unhealthy',
+      ping,
+      timestamp: new Date().toISOString(),
+    };
+  }
+
+  @Get('redis/test')
+  async testRedis() {
+    // Test set/get
+    await this.redisService.set('test:key', { message: 'Hello Redis!' }, 60);
+    const value = await this.redisService.get('test:key');
+    
+    return {
+      message: 'Redis test completed',
+      setValue: { message: 'Hello Redis!' },
+      getValue: value,
+      timestamp: new Date().toISOString(),
+    };
+  }
+
+
 }

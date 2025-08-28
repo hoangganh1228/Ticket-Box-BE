@@ -10,13 +10,15 @@ import { CreateSettingDto } from './dto/create-setting.dto';
 import { CreatePaymentEventDto } from './dto/create-payment.dto';
 import { PaymentEventRepository } from './repositories/payment-event.repository';
 import { ApprovalStatus } from 'src/common/enums/event.enum';
+import { RedisService } from 'src/common/redis/redis.service';
 
 @Injectable()
 export class EventsService extends BaseService<Events> {
   constructor(
     private readonly eventsRepo: EventsRepository,
     private readonly settingRepo: SettingsRepository,
-    private readonly paymentRepo: PaymentEventRepository
+    private readonly paymentRepo: PaymentEventRepository,
+    private readonly redisService: RedisService, // Inject RedisService
   ) {
     super(eventsRepo);
   }
@@ -45,8 +47,22 @@ export class EventsService extends BaseService<Events> {
     return super.findAll();
   }
 
-  findOne(id: number) {
-    return this.eventsRepo.findById(id);
+  async findOne(id: number) {
+    // Thử lấy từ cache trước
+    const cachedEvent = await this.redisService.getEvent(id);
+    if (cachedEvent) {
+      console.log('📦 Event loaded from cache');
+      return cachedEvent;
+    }
+
+    // Nếu không có trong cache, lấy từ database
+    const event = await this.eventsRepo.findById(id);
+    
+    // Lưu vào cache
+    await this.redisService.setEvent(id, event, 3600); // Cache 1 giờ
+    console.log('💾 Event saved to cache');
+    
+    return event;
   }
 
   findBySlug(slug: string) {

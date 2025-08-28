@@ -9,6 +9,7 @@ import {
 import { Events } from './Events';
 import { Tickets } from './Tickets';
 import { BaseEntity } from 'src/common/base/base.entity';
+import { OrderItems } from './OrderItems';
 
 @Entity('shows')
 export class Shows extends BaseEntity {
@@ -27,4 +28,7 @@ export class Shows extends BaseEntity {
 
   @OneToMany(() => Tickets, (ticket) => ticket.show)
   tickets: Tickets[];
+
+  @OneToMany(() => OrderItems, (orderItem) => orderItem.show)
+  orderItems: OrderItems[];
 }

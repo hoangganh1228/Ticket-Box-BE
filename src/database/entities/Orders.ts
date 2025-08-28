@@ -4,9 +4,15 @@ import {
   Column,
   ManyToOne,
   JoinColumn,
+  OneToMany,
+  UpdateDateColumn,
+  CreateDateColumn,
 } from 'typeorm';
 import { Users } from './Users';
 import { Events } from './Events';
+import { ORDER_STATUS } from 'src/common/enums/order_status.enum';
+import { Payments } from './Payments';
+import { OrderItems } from './OrderItems';
 
 @Entity('orders')
 export class Orders {
@@ -21,6 +27,18 @@ export class Orders {
 
   @Column({ length: 30, nullable: true })
   phone: string;
+
+  @Column({ type: 'enum', enum: ORDER_STATUS, default: ORDER_STATUS.PENDING })
+  status: ORDER_STATUS;
+
+  @Column({ type: 'decimal', precision: 12, scale: 2 })
+  total_amount: number;
+
+  @Column({ type: 'decimal', precision: 12, scale: 2, default: 0 })
+  discount_amount: number; // Giảm giá
+
+  @Column({ type: 'decimal', precision: 12, scale: 2 })
+  final_amount: number;
 
   @Column({ length: 255, nullable: true })
   email: string;
@@ -43,11 +61,11 @@ export class Orders {
   @Column({ length: 255, nullable: true })
   note: string;
 
-  @Column({ type: 'timestamp', default: () => 'CURRENT_TIMESTAMP' })
+  @CreateDateColumn()
   created_at: Date;
 
-  @Column({ type: 'timestamp', default: () => 'CURRENT_TIMESTAMP' })
-  updated_at: Date;
+@UpdateDateColumn()
+updated_at: Date;
 
   @ManyToOne(() => Users, (user) => user.orders)
   @JoinColumn({ name: 'user_id' })
@@ -56,4 +74,10 @@ export class Orders {
   @ManyToOne(() => Events, (event) => event.orders)
   @JoinColumn({ name: 'event_id' })
   event: Events;
+
+  @OneToMany(() => OrderItems, (orderItem) => orderItem.order)
+  orderItems: OrderItems[];
+
+  @OneToMany(() => Payments, (payment) => payment.order)
+  payments: Payments[];
 }

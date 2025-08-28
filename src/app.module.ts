@@ -20,13 +20,16 @@ import { ShowsModule } from './modules/shows/shows.module';
 import { TicketsModule } from './modules/tickets/tickets.module';
 import cloudinaryConfig from './config/cloudinary.config';
 import { CloudinaryModule } from './common/cloudinary/cloudinary.module';
+import redisConfig from './config/redis.config';
+import { RedisModule } from './common/redis/redis.module';
+import { RabbitmqModule } from './common/rabbitmq/rabbitmq.module';
 
 @Module({
   imports: [
     ConfigModule.forRoot({
       isGlobal: true,
       envFilePath: ['.env'],
-      load: [cloudinaryConfig],
+      load: [cloudinaryConfig, redisConfig],
     }),
     DatabaseModule,
     UsersModule,
@@ -37,6 +40,8 @@ import { CloudinaryModule } from './common/cloudinary/cloudinary.module';
     ShowsModule,
     TicketsModule,
     CloudinaryModule,
+    RedisModule,
+    RabbitmqModule,
   ],
   controllers: [AppController],
   providers: [

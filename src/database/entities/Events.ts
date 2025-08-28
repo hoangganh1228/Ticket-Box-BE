@@ -108,9 +108,6 @@ export class Events {
   @OneToMany(() => Orders, (order) => order.event)
   orders: Orders[];
 
-  @OneToMany(() => Payments, (payment) => payment.event)
-  payments: Payments[];
-
   @OneToMany(() => EventMemberships, (membership) => membership.event)
   eventMemberships: EventMemberships[];
 }

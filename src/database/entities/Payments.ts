@@ -6,11 +6,11 @@ import {
   JoinColumn,
 } from 'typeorm';
 import { Users } from './Users';
-import { Events } from './Events';
 import {
   PAYMENT_METHOD,
   PAYMENT_STATUS,
 } from '../../common/enums/payment.enum';
+import { Orders } from './Orders';
 
 @Entity('payments')
 export class Payments {
@@ -19,9 +19,6 @@ export class Payments {
 
   @Column()
   user_id: number;
-
-  @Column({ nullable: true })
-  event_id: number;
 
   @Column({ type: 'decimal', precision: 12, scale: 2 })
   amount: number;
@@ -58,7 +55,7 @@ export class Payments {
   @JoinColumn({ name: 'user_id' })
   user: Users;
 
-  @ManyToOne(() => Events, (event) => event.payments)
-  @JoinColumn({ name: 'event_id' })
-  event: Events;
+  @ManyToOne(() => Orders, (order) => order.payments, { onDelete: 'CASCADE' })
+  @JoinColumn({ name: 'order_id' })
+  order: Orders;
 }

@@ -4,8 +4,10 @@ import {
   Column,
   ManyToOne,
   JoinColumn,
+  OneToMany,
 } from 'typeorm';
 import { Shows } from './Shows';
+import { OrderItems } from './OrderItems';
 
 @Entity('tickets')
 export class Tickets {
@@ -57,4 +59,8 @@ export class Tickets {
   @ManyToOne(() => Shows, (show) => show.tickets, { onDelete: 'CASCADE' })
   @JoinColumn({ name: 'show_id' })
   show: Shows;
+  
+  @OneToMany(() => OrderItems, (orderItem) => orderItem.ticket)
+  orderItems: OrderItems[];
+
 }
