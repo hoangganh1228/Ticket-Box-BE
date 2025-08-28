@@ -9,4 +9,8 @@ export class PaymentEventRepository extends BaseRepository<PaymentEvent> {
   constructor(@InjectRepository(PaymentEvent) repo: Repository<PaymentEvent>) {
     super(repo)
   }
+
+  async findByEventId(eventId: number) {
+    return this.repository.find({ where: { event_id: eventId } });
+  }
 }

@@ -13,4 +13,8 @@ export class CreateSettingDto {
   @IsString()
   @MaxLength(255)
   link: string;
+
+  @IsString()
+  @MaxLength(255)
+  url: string
 }

@@ -21,24 +21,6 @@ export class EventsService extends BaseService<Events> {
     super(eventsRepo);
   }
 
-  // async createWithOwner(userId: number, dto: CreateEventDto) {
-  //   // Generate unique slug using utility function
-  //   const slug = await generateUniqueSlug(
-  //     dto.name,
-  //     async (slug) => {
-  //       const event = await this.eventsRepo.findBySlug(slug);
-  //       return !!event; // Convert to boolean
-  //     },
-  //     { lower: true, strict: true }
-  //   );
-    
-  //   return this.create({
-  //     ...dto,
-  //     slug,
-  //     created_by: userId,
-  //   });
-  // }
-
   async createWithOwner(userId: number | undefined, dto: CreateEventDto) {
     // Generate unique slug using utility function
     // 
@@ -95,11 +77,10 @@ export class EventsService extends BaseService<Events> {
 
   async createSetting(eventId: number, dto: CreateSettingDto) {
     await this.eventsRepo.findById(eventId);
-  
+
     const existingSetting = await this.settingRepo.findOne({ 
       where: { event_id: eventId } 
     });
-    console.log(dto);
     if (existingSetting) {
       await this.settingRepo.update(existingSetting.id, {
         ...dto,
@@ -116,6 +97,11 @@ export class EventsService extends BaseService<Events> {
         event_id: eventId 
       });
     }
+  }
+
+  async getSettings(eventId: number) {
+    await this.eventsRepo.findById(eventId);
+    return this.settingRepo.findByEventId(eventId);
   }
 
   async createPaymentInfo(eventId: number, dto: CreatePaymentEventDto) {
@@ -142,4 +128,10 @@ export class EventsService extends BaseService<Events> {
       });
     }
   }
+
+  async getPaymentInfo(eventId: number) {
+    await this.eventsRepo.findById(eventId);
+    return this.paymentRepo.findByEventId(eventId);
+  }
+
 }
