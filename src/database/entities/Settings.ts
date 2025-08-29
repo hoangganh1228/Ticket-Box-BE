@@ -7,11 +7,10 @@ import {
 } from 'typeorm';
 import { Events } from './Events';
 import { SETTING_TYPE } from '../../common/enums/setting.enum';
+import { BaseEntity } from '../../common/base/base.entity';
 
 @Entity('settings')
-export class Settings {
-  @PrimaryGeneratedColumn()
-  id: number;
+export class Settings extends BaseEntity {
 
   @Column()
   event_id: number;
@@ -31,12 +30,6 @@ export class Settings {
 
   @Column({ length: 255, nullable: true })
   slug: string;
-
-  @Column({ type: 'timestamp', default: () => 'CURRENT_TIMESTAMP' })
-  created_at: Date;
-
-  @Column({ type: 'timestamp', default: () => 'CURRENT_TIMESTAMP' })
-  updated_at: Date;
 
   @ManyToOne(() => Events, (event) => event.settings)
   @JoinColumn({ name: 'event_id' })

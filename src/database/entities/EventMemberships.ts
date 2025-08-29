@@ -3,16 +3,14 @@ import {
   Column,
   ManyToOne,
   JoinColumn,
-  PrimaryGeneratedColumn,
 } from 'typeorm';
 import { Users } from './Users';
 import { Events } from './Events';
 import { EventRoles } from './EventRoles';
+import { BaseEntity } from '../../common/base/base.entity';
 
 @Entity('event_memberships')
-export class EventMemberships {
-  @PrimaryGeneratedColumn()
-  id: number;
+export class EventMemberships extends BaseEntity {
   @Column()
   user_id: number;
 

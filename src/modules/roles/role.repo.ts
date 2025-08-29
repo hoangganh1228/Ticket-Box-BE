@@ -12,7 +12,18 @@ export class RoleRepo extends BaseRepository<Roles> {
   ) {
     super(rolesRepository);
   }
-  async addPermissions(id, permissions: number[]) {
-    this.repository.save({})
+  async checkPermissionUser(
+    userId: number,
+    permissionCode: string,
+  ): Promise<boolean> {
+    const result = await this.rolesRepository
+      .createQueryBuilder('roles')
+      .innerJoin('roles.userRolePermissions', 'urp')
+      .innerJoin('urp.permission', 'permission')
+      .innerJoin('users', 'users', 'users.role_id = roles.id')
+      .where('users.id = :userId', { userId })
+      .andWhere('permission.code = :permissionCode', { permissionCode })
+      .getOne();
+    return !!result;
   }
 }

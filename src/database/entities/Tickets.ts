@@ -6,11 +6,10 @@ import {
   JoinColumn,
 } from 'typeorm';
 import { Shows } from './Shows';
+import { BaseEntity } from '../../common/base/base.entity';
 
 @Entity('tickets')
-export class Tickets {
-  @PrimaryGeneratedColumn()
-  id: number;
+export class Tickets extends BaseEntity {
 
   @Column({ length: 120 })
   name: string;
@@ -41,12 +40,6 @@ export class Tickets {
 
   @Column({ type: 'bool', nullable: true })
   is_free: boolean;
-
-  @Column({ type: 'timestamp', default: () => 'CURRENT_TIMESTAMP' })
-  created_at: Date;
-
-  @Column({ type: 'timestamp', default: () => 'CURRENT_TIMESTAMP' })
-  updated_at: Date;
 
   @ManyToOne(() => Shows, (show) => show.tickets)
   @JoinColumn({ name: 'show_id' })

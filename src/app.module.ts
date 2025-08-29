@@ -21,6 +21,7 @@ import { PermissionEventModule } from './modules/permission-event/permission-eve
 import { EventRoleModule } from './modules/event-role/event-role.module';
 import { EventRolePermissionModule } from './modules/event-role-permission/event-role-permission.module';
 import { PermissionsModule } from './modules/permissions/permissions.module';
+import { UserRolePermissionModule } from './modules/user-role-permission/user-role-permission.module';
 
 @Module({
   imports: [
@@ -39,6 +40,7 @@ import { PermissionsModule } from './modules/permissions/permissions.module';
     EventRoleModule,
     EventRolePermissionModule,
     PermissionsModule,
+    UserRolePermissionModule,
   ],
   controllers: [AppController],
   providers: [

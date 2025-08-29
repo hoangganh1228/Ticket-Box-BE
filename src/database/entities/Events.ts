@@ -15,11 +15,10 @@ import { Orders } from './Orders';
 import { Payments } from './Payments';
 import { EventMemberships } from './EventMemberships';
 import { ApprovalStatus } from '../../common/enums/event.enum';
+import { BaseEntity } from '../../common/base/base.entity';
 
 @Entity('events')
-export class Events {
-  @PrimaryGeneratedColumn()
-  id: number;
+export class Events extends BaseEntity {
 
   @Column({ length: 120 })
   name: string;
@@ -83,12 +82,6 @@ export class Events {
 
   @Column({ type: 'boolean', default: false })
   is_trending: boolean;
-
-  @Column({ type: 'timestamp', default: () => 'CURRENT_TIMESTAMP' })
-  created_at: Date;
-
-  @Column({ type: 'timestamp', default: () => 'CURRENT_TIMESTAMP' })
-  updated_at: Date;
 
   @ManyToOne(() => Categories, (category) => category.events)
   @JoinColumn({ name: 'category_id' })

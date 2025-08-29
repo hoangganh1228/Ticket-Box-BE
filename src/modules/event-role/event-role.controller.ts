@@ -11,7 +11,7 @@ import { EventRoleService } from './event-role.service';
 import { CreateEventRoleDto } from './dto/create-event-role.dto';
 import { UpdateEventRoleDto } from './dto/update-event-role.dto';
 
-@Controller('/events/roles')
+@Controller('/event-role/roles')
 export class EventRoleController {
   constructor(private readonly eventRoleService: EventRoleService) { }
 
