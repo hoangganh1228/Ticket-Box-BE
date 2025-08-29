@@ -22,6 +22,32 @@ export class EventsController {
     const fakeIp = '113.22.17.0';
     return this.eventsService.getEvents(fakeIp);
   }
+
+  @Get('/')
+  getAll() {
+    return this.eventsService.findAll();
+  }
+
+  @Get('/draft')
+  getDraftEvents() {
+    return this.eventsService.getDraftEvents();
+  }
+
+  @Get('/pending')
+  getPendingEvents() {
+    return this.eventsService.getPendingEvents();
+  }
+  
+  @Get('/upcoming')
+  getUpcomingEvents() {
+    return this.eventsService.getUpcomingEvents();
+  }
+  
+  @Get('/past')
+  getPastEvents() {
+    return this.eventsService.getPastEvents();
+  }
+
   // @UseGuards(JwtAccessGuard)
   @Post()
   @UseInterceptors(
@@ -40,6 +66,7 @@ export class EventsController {
       org_thumbnail: Express.Multer.File[]
     },
   ) {
+    
     const uploadedFiles = await this.fileUploadService.uploadEventFiles(files);
 
     Object.assign(createEventDto, uploadedFiles);
