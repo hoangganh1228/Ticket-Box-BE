@@ -19,6 +19,9 @@ export class Orders {
   @PrimaryGeneratedColumn()
   id: number;
 
+  @Column({ length: 30, nullable: true })
+  order_number: string;
+
   @Column()
   user_id: number;
 
@@ -64,8 +67,11 @@ export class Orders {
   @CreateDateColumn()
   created_at: Date;
 
-@UpdateDateColumn()
-updated_at: Date;
+  @UpdateDateColumn()
+  updated_at: Date;
+
+  @Column({ type: 'timestamp', nullable: true })
+  expires_at: Date;
 
   @ManyToOne(() => Users, (user) => user.orders)
   @JoinColumn({ name: 'user_id' })

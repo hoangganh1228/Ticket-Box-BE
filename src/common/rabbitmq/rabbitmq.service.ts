@@ -5,9 +5,23 @@ import { connect, ChannelModel, Channel } from 'amqplib';
 export interface BookingMessage {
   orderId: number;
   userId: number;
-  items: Array<{ ticketId: number; showId: number; quantity: number; unitPrice: number }>;
+  items: Array<{
+    ticketId: number;
+    showId: number;
+    quantity: number;
+    unitPrice: number;
+  }>;
   amount: number;
   createdAt: string;
+  expiresAt: string;
+}
+
+export interface PaymentResult {
+  orderId: number;
+  success: boolean;
+  transactionId?: string;
+  failureReason?: string;
+  processedAt: string;
 }
 
 @Injectable()
@@ -22,6 +36,8 @@ export class RabbitmqService implements OnModuleInit, OnModuleDestroy {
   private readonly deadLetterExchange: string;
   private readonly deadLetterQueue: string;
   private readonly routingKey: string;
+  private readonly prefetch: number;
+  private readonly consumerCount: number;
 
   constructor(private readonly configService: ConfigService) {
     this.url = this.configService.get<string>('rabbitmq.url')!;
@@ -30,6 +46,8 @@ export class RabbitmqService implements OnModuleInit, OnModuleDestroy {
     this.deadLetterExchange = this.configService.get<string>('rabbitmq.deadLetterExchange')!;
     this.deadLetterQueue = this.configService.get<string>('rabbitmq.deadLetterQueue')!;
     this.routingKey = this.configService.get<string>('rabbitmq.routingKey')!;
+    this.prefetch = this.configService.get<number>('rabbitmq.prefetch')!;
+    this.consumerCount = this.configService.get<number>('rabbitmq.consumerCount')!;
   }
 
   async onModuleInit() {
@@ -71,32 +89,105 @@ export class RabbitmqService implements OnModuleInit, OnModuleDestroy {
       durable: true,
       deadLetterExchange: this.deadLetterExchange,
       deadLetterRoutingKey: 'dead_letter',
+      arguments: {
+        'x-message-ttl': 300000,
+      },
     });
     await this.channel.bindQueue(this.queue, this.exchange, this.routingKey);
-    await this.channel.prefetch(10);
+    await this.channel.prefetch(this.prefetch);
+
+    this.logger.log(`🔧 RabbitMQ setup completed - Prefetch: ${this.prefetch}`);
   }
 
-  async publish(message: unknown, routingKey: string = this.routingKey): Promise<void> {
+  async publishBooking(message: BookingMessage, routingKey: string = this.routingKey): Promise<void> {
     if (!this.channel) throw new Error('Channel not initialized');
-    const ok = this.channel.publish(this.exchange, routingKey, Buffer.from(JSON.stringify(message)), { persistent: true });
-    if (!ok) this.logger.warn('Channel publish returned false (backpressure).');
-  }
 
-  async publishBooking(msg: BookingMessage): Promise<void> {
-    return this.publish(msg, this.routingKey);
-  }
-
-  async consume(handler: (msg: BookingMessage) => Promise<void>): Promise<void> {
-    if (!this.channel) throw new Error('Channel not initialized');
-    await this.channel.consume(this.queue, async (raw) => {
-      if (!raw) return;
-      try {
-        const content = JSON.parse(raw.content.toString()) as BookingMessage;
-        await handler(content);
-        this.channel!.ack(raw);
-      } catch (err) {
-        this.channel!.nack(raw, false, false); // send to DLQ
+    const payload = Buffer.from(JSON.stringify(message));
+    const ok = this.channel.publish(
+      this.exchange, 
+      routingKey, 
+      payload, 
+      { 
+        persistent: true,
+        expiration: 300000,
       }
-    }, { noAck: false });
+    );
+
+    if (!ok) {
+      this.logger.warn('⚠️ Channel publish returned false (backpressure)');
+      throw new Error('Queue is full, please try again later');
+    }
+
+    this.logger.log(`📤 Published booking message for order ${message.orderId}`);
+  }
+
+  async consume(handler: (msg: BookingMessage) => Promise<PaymentResult>): Promise<void> {
+    if (!this.channel) throw new Error('Channel not initialized');
+
+    // Start multiple consumers for better throughput
+    for (let i = 0; i < this.consumerCount; i++) {
+      await this.channel.consume(
+        this.queue,
+        async (raw) => {
+          if (!raw) return;
+
+          try {
+            const content = JSON.parse(raw.content.toString()) as BookingMessage;
+            this.logger.log(`📥 Processing order ${content.orderId} (consumer ${i + 1})`);
+            
+            const result = await handler(content);
+            
+            // Acknowledge message
+            this.channel!.ack(raw);
+            
+            this.logger.log(`✅ Order ${content.orderId} processed: ${result.success ? 'SUCCESS' : 'FAILED'}`);
+            
+          } catch (error) {
+            this.logger.error(`❌ Error processing message:`, error);
+            
+            // Send to dead letter queue
+            this.channel!.nack(raw, false, false);
+          }
+        },
+        { noAck: false }
+      );
+    }
+
+    this.logger.log(`�� Started ${this.consumerCount} consumers`);
+  }
+
+  async publishToDeadLetter(message: BookingMessage, reason: string): Promise<void> {
+    if (!this.channel) throw new Error('Channel not initialized');
+
+    const deadLetterMessage = {
+      ...message,
+      reason,
+      timestamp: new Date().toISOString(),
+    };
+
+    await this.channel.publish(
+      this.deadLetterExchange,
+      'dead_letter',
+      Buffer.from(JSON.stringify(deadLetterMessage)),
+      {
+        persistent: true,
+      }
+    );
+    this.logger.log(`💀 Sent order ${message.orderId} to dead letter queue: ${reason}`);
+  }
+
+  async getQueueStats(): Promise<{
+    messageCount: number;
+    consumerCount: number;
+    queueName: string;
+  }> {
+    if (!this.channel) throw new Error('Channel not initialized');
+
+    const queueInfo = await this.channel.checkQueue(this.queue);
+    return {
+      messageCount: queueInfo.messageCount,
+      consumerCount: queueInfo.consumerCount,
+      queueName: this.queue,
+    }
   }
 }

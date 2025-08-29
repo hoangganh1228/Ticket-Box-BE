@@ -1,10 +1,11 @@
-import { Injectable, OnModuleInit } from '@nestjs/common';
+import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import Redis from 'ioredis';
 
 @Injectable()
 export class RedisService implements OnModuleInit {
   private readonly redis: Redis;
+  private readonly logger = new Logger(RedisService.name);
 
   constructor(private configService: ConfigService) {
     this.redis = new Redis({
@@ -13,7 +14,9 @@ export class RedisService implements OnModuleInit {
       password: this.configService.get('redis.password'),
       db: this.configService.get('redis.db'),
       enableReadyCheck: false,
-      maxRetriesPerRequest: 3,
+      maxRetriesPerRequest: 3,    // số lần retry khi kết nối redis thất bại
+      lazyConnect: this.configService.get('redis.lazyConnect'),
+      keepAlive: this.configService.get('redis.keepAlive'),        // TCP giữ cho kết nối luôn sống ngay cả khi không có request
     });
   }
 
@@ -68,11 +71,11 @@ export class RedisService implements OnModuleInit {
     }
   }
 
-  async getTicketInventory(ticketId: number): Promise<number> {
-    const key = `ticket:${ticketId}:available`;
-    const available = await this.redis.get(key);
-    return available ? parseInt(available) : 0;
-  }
+  // async getTicketInventory(ticketId: number): Promise<number> {
+  //   const key = `ticket:${ticketId}:available`;
+  //   const available = await this.redis.get(key);
+  //   return available ? parseInt(available) : 0;
+  // }
 
   async setTicketInventory(ticketId: number, quantity: number): Promise<void> {
     const key = `ticket:${ticketId}:available`;
@@ -152,6 +155,191 @@ export class RedisService implements OnModuleInit {
 
   async delShows(eventId: number) {
     return this.del(`shows:${eventId}`);
+  }
+
+  async atomicReserveInventory(
+    ticketId: number, 
+    userId: number, 
+    quantity: number, 
+    ttlSeconds: number = 300
+  ) : Promise<{ success: boolean; available: number; reserved: number }> {
+    const script = `
+      local stockKey = KEYS[1]
+      local reservedKey = KEYS[2]
+      local lockKey = KEYS[3]
+      
+      local stock = redis.call('GET', stockKey)
+      if not stock then return {0, 0, 0} end
+
+      stock = tonumber(stock)
+      local qty = tonumber(ARGV[1])
+      local ttl = tonumber(ARGV[2])
+      local userId = ARGV[3]
+
+      if stock < qty then return {0, stock, 0} end
+
+      redis.call('DECRBY', stockKey, qty)
+      redis.call('SETEX', reservedKey, ttl, tostring(qty))
+      redis.call('SETEX', lockKey, ttl, userId)
+
+      return {1, stock - qty, qty}
+    `
+
+    const keys = [
+      `ticket:${ticketId}:available`,
+      `ticket:${ticketId}:reserved:${userId}`,
+      `ticket:${ticketId}:lock:${userId}`,
+    ]
+    const args = [quantity, ttlSeconds, userId]
+    try {
+      const results = await this.redis.eval(script, keys.length, ...keys, ...args)
+      const [success, available, reserved] = results as [number, number, number]
+      return {
+        success: success === 1,
+        available: available,
+        reserved: reserved,
+      }
+    } catch (error) {
+      console.error('Atomic reserve inventory error:', error)
+      return { success: false, available: 0, reserved: 0 }
+    }
+  }
+  
+  // trả lại số lượng vé đã giữ (reserve) về kho trong Redis
+  async atomicReleaseInventory(
+    ticketId: number, 
+    userId: number, 
+  ): Promise<{success: boolean; released: number}> {
+    const script = `
+      local stockKey = KEYS[1]
+      local reservedKey = KEYS[2]
+      local lockKey = KEYS[3]
+      
+      local reserved = redis.call('GET', reservedKey)
+      if not reserved then return {0, 0} end
+
+      local qty = tonumber(reserved)
+      redis.call('INCRBY', stockKey, qty)
+      redis.call('DEL', reservedKey)
+      redis.call('DEL', lockKey)
+
+      return {1, qty}
+    `
+
+    const keys = [
+      `ticket:${ticketId}:available`,
+      `ticket:${ticketId}:reserved:${userId}`,
+      `ticket:${ticketId}:lock:${userId}`,
+    ]
+    try {
+      const results = await this.redis.eval(script, keys.length, ...keys)
+      const [success, released] = results as [number, number]
+      return {
+        success: success === 1,
+        released: released,
+      }
+    } catch (error) {
+      console.error('Atomic release inventory error:', error)
+      return { success: false, released: 0 }
+    }
+  }
+
+  // khi thanh toán thành công để chuyển trạng thái vé từ "đã giữ tạm thời" sang "đã xác nhận".
+  async atomicConfirmInventory(
+    ticketId: number, 
+    userId: number, 
+  ): Promise<{success: boolean, confirmed: number}> {
+    const script = `
+      local reservedKey = KEYS[1]
+      local confirmedKey = KEYS[2]
+
+      local reserved = redis.call('GET', reservedKey)
+      if not reserved then return {0, 0} end
+
+      local qty = tonumber(reserved)
+      redis.call('RENAME', reservedKey, confirmedKey)
+      redis.call('EXPIRE', confirmedKey, 86400) -- 24 hours
+
+      return {1, qty}
+    `
+
+    const keys = [
+      `ticket:${ticketId}:reserved:${userId}`,
+      `ticket:${ticketId}:confirmed:${userId}`,
+    ]
+    try {
+      const results = await this.redis.eval(script, keys.length, ...keys)
+      const [success, confirmed] = results as [number, number]
+      return {
+        success: success === 1,
+        confirmed: confirmed,
+      }
+    } catch (error) {
+      console.error('Atomic confirm inventory error:', error)
+      return { success: false, confirmed: 0 }
+    }
+  }
+
+  async initializeTicketInventory(ticketId: number, totalQuantity: number): Promise<void> {
+    const key = `ticket:${ticketId}:available`
+    await this.redis.set(key, totalQuantity)
+    this.logger.log(`🎫 Initialized inventory for ticket ${ticketId}: ${totalQuantity}`);
+  }
+
+  async getTicketInventory(ticketId: number): Promise<{
+    available: number;
+    reserved: number;
+    confirmed: number;
+  }> {
+    const available = await this.redis.get(`ticket:${ticketId}:available`)
+    const reservedKeys = await this.redis.keys(`ticket:${ticketId}:reserved:*`)
+    const confirmedKeys = await this.redis.keys(`ticket:${ticketId}:confirmed:*`)
+    
+    let reservedTotal = 0; 
+    for (const key of reservedKeys) {
+      const value = await this.redis.get(key)
+      if (value) {
+        reservedTotal += parseInt(value)
+      }
+    }
+
+    let confirmedTotal = 0;
+    for (const key of confirmedKeys) {
+      const value = await this.redis.get(key)
+      if (value) {
+        confirmedTotal += parseInt(value)
+      }
+    }
+
+    return {
+      available: available ? parseInt(available) : 0,
+      reserved: reservedTotal,
+      confirmed: confirmedTotal,
+    }
+  }
+
+  async cleanupExpiredReservations(): Promise<void> {
+    const script = `
+      local pattern = ARGV[1]
+      local keys = redis.call('KEYS', pattern)
+      local count = 0
+
+      for i, key in inpair(keys) do
+        local ttl = redis.call('TTL', key)
+        if ttl < 0 then
+          redis.call('DEL', key)
+          count = count + 1
+        end
+      end
+      return count
+    `
+
+    try {
+      const result = await this.redis.eval(script, 0, 'ticket:*:reserved:*');
+      this.logger.log(`🧹 Cleaned up ${result} expired reservations`);
+    } catch (error) {
+      this.logger.error('Cleanup failed:', error);
+    }
   }
 
   // Health check

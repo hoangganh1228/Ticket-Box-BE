@@ -1,0 +1,39 @@
+import { Body, Controller, Get, Param, ParseIntPipe, Post, Req, UseGuards } from '@nestjs/common';
+import { JwtAccessGuard } from '../auth/guards/jwt-access.guard';
+import { BookingService } from './booking.service';
+import { CreateBookingDto } from './dto/create-booking.dto';
+
+@Controller('booking')
+// @UseGuards(JwtAccessGuard)
+export class BookingController {
+  constructor(private readonly bookingService: BookingService) {}
+
+  @Post('orders')
+  async createBooking(@Req() req: any, @Body() dto: CreateBookingDto) {
+    const userId = req.user?.sub ?? 1; // Fallback for testing
+    return this.bookingService.createBooking(userId, dto);
+  }
+
+  @Post('orders/:orderId/cancel')
+  async cancelBooking(
+    @Req() req: any,
+    @Param('orderId', ParseIntPipe) orderId: number
+  ) {
+    const userId = req.user?.sub ?? 1;
+    return this.bookingService.cancelBooking(orderId, userId);
+  }
+
+  @Get('orders/:orderId')
+  async getOrderStatus(
+    @Req() req: any,
+    @Param('orderId', ParseIntPipe) orderId: number
+  ) {
+    const userId = req.user?.sub ?? 1;
+    return this.bookingService.getOrderStatus(orderId, userId);
+  }
+
+  @Get('inventory/:ticketId')
+  async getTicketInventory(@Param('ticketId', ParseIntPipe) ticketId: number) {
+    return this.bookingService.getTicketInventory(ticketId);
+  }
+}

@@ -5,4 +5,5 @@ export enum ORDER_STATUS {
   CANCELLED = 'cancelled', // Đã hủy
   EXPIRED = 'expired',     // Hết hạn
   REFUNDED = 'refunded',   // Đã hoàn tiền
+  FAILED = 'failed',       // Thất bại
 }

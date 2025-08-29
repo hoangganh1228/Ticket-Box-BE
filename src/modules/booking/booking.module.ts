@@ -1,4 +1,23 @@
 import { Module } from '@nestjs/common';
+import { BookingService } from './booking.service';
+import { TypeOrmModule } from '@nestjs/typeorm';
+import { Orders } from 'src/database/entities/Orders';
+import { OrderItems } from 'src/database/entities/OrderItems';
+import { Tickets } from 'src/database/entities/Tickets';
+import { Shows } from 'src/database/entities/Shows';
+import { RedisModule } from 'src/common/redis/redis.module';
+import { RabbitmqModule } from 'src/common/rabbitmq/rabbitmq.module';
+import { BookingController } from './booking.controller';
+import { Payments } from 'src/database/entities/Payments';
 
-@Module({})
+@Module({
+  imports: [
+    TypeOrmModule.forFeature([Orders, OrderItems, Tickets, Shows, Payments]),
+    RedisModule,
+    RabbitmqModule,
+  ],
+  providers: [BookingService],
+  controllers: [BookingController],
+  exports: [BookingService],
+})
 export class BookingModule {}
