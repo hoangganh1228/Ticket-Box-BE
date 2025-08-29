@@ -23,6 +23,7 @@ import { CloudinaryModule } from './common/cloudinary/cloudinary.module';
 import redisConfig from './config/redis.config';
 import { RedisModule } from './common/redis/redis.module';
 import { RabbitmqModule } from './common/rabbitmq/rabbitmq.module';
+import { BookingModule } from './modules/booking/booking.module';
 
 @Module({
   imports: [
@@ -42,6 +43,7 @@ import { RabbitmqModule } from './common/rabbitmq/rabbitmq.module';
     CloudinaryModule,
     RedisModule,
     RabbitmqModule,
+    BookingModule,
   ],
   controllers: [AppController],
   providers: [
