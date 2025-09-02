@@ -1,6 +1,7 @@
 import { Injectable, OnModuleInit, OnModuleDestroy, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { connect, ChannelModel, Channel } from 'amqplib';
+import { PAYMENT_METHOD, PAYMENT_STATUS } from '../enums/payment.enum';
 
 export interface BookingMessage {
   orderId: number;
@@ -18,10 +19,14 @@ export interface BookingMessage {
 
 export interface PaymentResult {
   orderId: number;
+  userId: number;
   success: boolean;
   transactionId?: string;
-  failureReason?: string;
-  processedAt: string;
+  amount: number;
+  method: PAYMENT_METHOD;
+  status: PAYMENT_STATUS;
+  message: string;
+  timestamp: string;
 }
 
 @Injectable()
@@ -90,7 +95,7 @@ export class RabbitmqService implements OnModuleInit, OnModuleDestroy {
       deadLetterExchange: this.deadLetterExchange,
       deadLetterRoutingKey: 'dead_letter',
       arguments: {
-        'x-message-ttl': 300000,
+        'x-message-ttl': 300000,  // 5 minutes
       },
     });
     await this.channel.bindQueue(this.queue, this.exchange, this.routingKey);
@@ -121,7 +126,7 @@ export class RabbitmqService implements OnModuleInit, OnModuleDestroy {
     this.logger.log(`📤 Published booking message for order ${message.orderId}`);
   }
 
-  async consume(handler: (msg: BookingMessage) => Promise<PaymentResult>): Promise<void> {
+  async consume(handler: (msg: BookingMessage) => Promise<void>): Promise<void> {
     if (!this.channel) throw new Error('Channel not initialized');
 
     // Start multiple consumers for better throughput
@@ -135,12 +140,14 @@ export class RabbitmqService implements OnModuleInit, OnModuleDestroy {
             const content = JSON.parse(raw.content.toString()) as BookingMessage;
             this.logger.log(`📥 Processing order ${content.orderId} (consumer ${i + 1})`);
             
-            const result = await handler(content);
+            // ✅ Chỉ gọi handler, không expect return value
+            await handler(content);
             
             // Acknowledge message
             this.channel!.ack(raw);
             
-            this.logger.log(`✅ Order ${content.orderId} processed: ${result.success ? 'SUCCESS' : 'FAILED'}`);
+            // ✅ Sửa log message
+            this.logger.log(`✅ Order ${content.orderId} processed successfully`);
             
           } catch (error) {
             this.logger.error(`❌ Error processing message:`, error);
@@ -153,8 +160,9 @@ export class RabbitmqService implements OnModuleInit, OnModuleDestroy {
       );
     }
 
-    this.logger.log(`�� Started ${this.consumerCount} consumers`);
+    this.logger.log(` Started ${this.consumerCount} consumers`);
   }
+
 
   async publishToDeadLetter(message: BookingMessage, reason: string): Promise<void> {
     if (!this.channel) throw new Error('Channel not initialized');

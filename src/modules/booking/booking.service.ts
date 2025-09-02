@@ -21,19 +21,14 @@ export class BookingService {
     private readonly orderItemsRepo: Repository<OrderItems>,
     @InjectRepository(Tickets)
     private readonly ticketsRepo: Repository<Tickets>,
-    @InjectRepository(Shows)
-    private readonly showsRepo: Repository<Shows>,
     private readonly redisService: RedisService,
     private readonly rabbitmqService: RabbitmqService,
     private readonly dataSource: DataSource,
   ) {}
 
-  async getTicketInventory(ticketId: number) {
-    return this.redisService.getTicketInventory(ticketId);
-  }
 
   async createBooking(userId: number, dto: CreateBookingDto) {
-    this.logger.log(`🎫 Starting booking process for user ${userId}, event ${dto.eventId}`);
+    this.logger.log(`🎫 Starting booking process for user ${userId}, event ${dto.event_id}`);
 
     // 1. Validate business rules
     await this.validateBookingRequest(dto);
@@ -71,12 +66,10 @@ export class BookingService {
       throw new BadRequestException('Maximum 10 different ticket types per order');
     }
 
-    // Check if event exists and is active
-    // ... validation logic
   }
 
   private async getTicketsInfo(items: BookingItemDto[]) {
-    const ticketIds = items.map(item => item.ticketId);
+    const ticketIds = items.map(item => item.ticket_id);
     const tickets = await this.ticketsRepo.find({
       where: ticketIds.map(id => ({ id })),
       relations: ['show'],
@@ -86,6 +79,19 @@ export class BookingService {
       throw new NotFoundException('Some tickets not found');
     }
 
+    // ✅ Validate giá từ FE vs BE (Security check)
+    for (const item of items) {
+      const ticket = tickets.find(t => t.id === item.ticket_id);
+      if (ticket) {
+        // Kiểm tra giá có hợp lý không
+        if (Math.abs(item.unit_price - Number(ticket.price)) > 10000) {
+          throw new BadRequestException(
+            `Price mismatch for ticket ${item.ticket_id}. Expected: ${ticket.price}, Got: ${item.unit_price}`
+          );
+        }
+      }
+    }
+
     return tickets;
   }
 
@@ -93,42 +99,137 @@ export class BookingService {
     userId: number, 
     items: BookingItemDto[]
   ): Promise<Array<{ ticketId: number; quantity: number; success: boolean }>> {
-    const results: Array<{ ticketId: number; quantity: number; success: boolean }> = [];
-    const reservedItems: Array<{ ticketId: number; quantity: number }> = [];
+    
+    const queryRunner = this.dataSource.createQueryRunner();
+    await queryRunner.connect();
+    await queryRunner.startTransaction();
 
     try {
-      for (const item of items) {
-        const result = await this.redisService.atomicReserveInventory(
-          item.ticketId,
-          userId,
-          item.quantity,
-          300 // 5 minutes
-        );
+      const results: Array<{ ticketId: number; quantity: number; success: boolean }> = [];
 
-        results.push({
-          ticketId: item.ticketId,
-          quantity: item.quantity,
-          success: result.success,
+      for(const item of items) {
+        const ticket = await queryRunner.manager.findOne(Tickets, {
+          where: { id: item.ticket_id },
+          lock: { mode: 'pessimistic_write' },
         });
 
-        if (result.success) {
-          reservedItems.push({ ticketId: item.ticketId, quantity: item.quantity });
-        } else {
-          // Release all previously reserved items
-          for (const reserved of reservedItems) {
-            await this.redisService.atomicReleaseInventory(reserved.ticketId, userId);
-          }
-          throw new BadRequestException(`Insufficient stock for ticket ${item.ticketId}`);
+        if (!ticket) {
+          throw new NotFoundException(`Ticket ${item.ticket_id} not found`);
+        }
+
+        if (ticket.total_ticket < item.quantity) {
+          throw new BadRequestException(
+            `Insufficient stock for ticket ${item.ticket_id}. Available: ${ticket.total_ticket}, Requested: ${item.quantity}`
+          );
+        }
+
+        await queryRunner.manager.update(Tickets, item.ticket_id, {
+          total_ticket: ticket.total_ticket - item.quantity
+        });
+
+        await this.redisService.setReservedTicket(
+          item.ticket_id, 
+          userId, 
+          item.quantity, 
+          300 // 5 phút TTL
+        );
+        
+        results.push({
+          ticketId: item.ticket_id,
+          quantity: item.quantity,
+          success: true,
+        });
+        
+        // ✅ Sửa lỗi syntax
+        this.logger.log(`🎫 Reserved ${item.quantity} tickets ${item.ticket_id} for user ${userId}`);
+      }
+      
+      await queryRunner.commitTransaction();
+      return results;
+    } catch (error) {
+      await queryRunner.rollbackTransaction();
+
+      for(const item of items) {
+        await this.redisService.releaseReservedTicket(item.ticket_id, userId);
+      }
+      throw error;
+    } finally {
+      await queryRunner.release();
+    }
+  }
+
+  async getTicketInventory(ticketId: number) {
+    const ticket = await this.ticketsRepo.findOne({ 
+      where: { id: ticketId },
+      select: ['id', 'total_ticket', 'name']
+    });
+
+    if (!ticket) {
+      throw new NotFoundException(`Ticket ${ticketId} not found`);
+    }
+
+    // ✅ Sửa tên method
+    const tracking = await this.redisService.getTicketTracking(ticketId);
+
+    return {
+      ticketId: ticket.id,
+      ticketName: ticket.name,
+      totalTicket: ticket.total_ticket,
+      available: ticket.total_ticket,
+      reserved: tracking.reserved,
+      confirmed: tracking.confirmed,
+      actualAvailable: Math.max(0, ticket.total_ticket - tracking.reserved)
+    }
+  }
+
+  async cancelBooking(orderId: number, userId: number) {
+    const order = await this.ordersRepo.findOne({
+      where: { id: orderId, user_id: userId },
+      relations: ['orderItems'],
+    });
+    
+    if (!order) {
+      throw new NotFoundException('Order not found');
+    }
+
+    if (order.status !== ORDER_STATUS.PENDING) {
+      throw new BadRequestException('Cannot cancel non-pending order');
+    }
+
+    const queryRunner = this.dataSource.createQueryRunner();
+    await queryRunner.connect();
+    await queryRunner.startTransaction();
+
+    try {
+      // ✅ Sửa logic restore inventory
+      for(const item of order.orderItems) {
+        const ticket = await queryRunner.manager.findOne(Tickets, {
+          where: { id: item.ticket_id }
+        });
+        
+        if (ticket) {
+          await queryRunner.manager.update(Tickets, item.ticket_id, {
+            total_ticket: ticket.total_ticket + item.quantity
+          });
         }
       }
 
-      return results;
-    } catch (error) {
-      // Cleanup on any failure
-      for (const reserved of reservedItems) {
-        await this.redisService.atomicReleaseInventory(reserved.ticketId, userId);
+      await queryRunner.manager.update(Orders, orderId, { 
+        status: ORDER_STATUS.CANCELLED 
+      });
+
+      for(const item of order.orderItems) {
+        await this.redisService.releaseReservedTicket(item.ticket_id, userId);
       }
+
+      await queryRunner.commitTransaction();
+      this.logger.log(`❌ Order ${orderId} cancelled by user ${userId}`);
+      return { orderId, cancelled: true };
+    } catch (error) {
+      await queryRunner.rollbackTransaction();
       throw error;
+    } finally {
+      await queryRunner.release();
     }
   }
 
@@ -143,24 +244,14 @@ export class BookingService {
     await queryRunner.startTransaction();
 
     try {
-      // Calculate total amount
-      const totalAmount = dto.items.reduce((sum, item) => {
-        const ticket = tickets.find(t => t.id === item.ticketId)!;
-        return sum + Number(ticket.price) * item.quantity;
-      }, 0);
-
-      // Generate order number
-      const orderNumber = this.generateOrderNumber();
-
-      // Create order
       const order = await queryRunner.manager.save(Orders, {
-        order_number: orderNumber,
+        order_number: this.generateOrderNumber(),
         user_id: userId,
-        event_id: dto.eventId,
+        event_id: dto.event_id,
         status: ORDER_STATUS.PENDING,
-        total_amount: totalAmount,
-        discount_amount: 0,
-        final_amount: totalAmount,
+        total_amount: dto.total_amount,        
+        discount_amount: dto.discount_amount,  
+        final_amount: dto.final_amount,      
         expires_at: new Date(Date.now() + 5 * 60 * 1000), // 5 minutes
         phone: dto.phone,
         email: dto.email,
@@ -168,18 +259,17 @@ export class BookingService {
         note: dto.note,
       });
 
-      // Create order items
       for (const item of dto.items) {
-        const ticket = tickets.find(t => t.id === item.ticketId)!;
         await queryRunner.manager.save(OrderItems, {
           order_id: order.id,
-          ticket_id: item.ticketId,
-          show_id: ticket.show_id,
+          ticket_id: item.ticket_id,
+          show_id: item.show_id,              
           quantity: item.quantity,
-          unit_price: ticket.price,
-          total_price: Number(ticket.price) * item.quantity,
-          discount_amount: 0,
-          final_price: Number(ticket.price) * item.quantity,
+          unit_price: item.unit_price,        
+          total_price: item.total_price,      
+          discount_amount: item.discount_amount, 
+          final_price: item.final_price,      
+          special_requests: item.special_requests, 
         });
       }
 
@@ -202,15 +292,16 @@ export class BookingService {
     const message: BookingMessage = {
       orderId: order.id,
       userId: order.user_id,
-      items: items.map(item => {
-        const ticket = tickets.find(t => t.id === item.ticketId)!;
-        return {
-          ticketId: item.ticketId,
-          showId: ticket.show_id,
-          quantity: item.quantity,
-          unitPrice: Number(ticket.price),
-        };
-      }),
+      items: items.map(item => ({
+        ticketId: item.ticket_id,
+        showId: item.show_id,           
+        quantity: item.quantity,
+        unitPrice: item.unit_price,     
+        totalPrice: item.total_price,   
+        discountAmount: item.discount_amount, 
+        finalPrice: item.final_price,   
+        specialRequests: item.special_requests, 
+      })),
       amount: Number(order.final_amount),
       createdAt: new Date().toISOString(),
       expiresAt: order.expires_at.toISOString(),
@@ -223,33 +314,6 @@ export class BookingService {
     const timestamp = Date.now();
     const random = Math.floor(Math.random() * 1000);
     return `ORD${timestamp}${random.toString().padStart(3, '0')}`;
-  }
-
-  async cancelBooking(orderId: number, userId: number) {
-    const order = await this.ordersRepo.findOne({
-      where: { id: orderId, user_id: userId },
-      relations: ['orderItems'],
-    });
-
-    if (!order) {
-      throw new NotFoundException('Order not found');
-    }
-
-    if (order.status !== ORDER_STATUS.PENDING) {
-      throw new BadRequestException('Cannot cancel non-pending order');
-    }
-
-    // Release inventory
-    for (const item of order.orderItems) {
-      await this.redisService.atomicReleaseInventory(item.ticket_id, userId);
-    }
-
-    // Update order status
-    await this.ordersRepo.update(orderId, { status: ORDER_STATUS.CANCELLED });
-
-    this.logger.log(`❌ Order ${orderId} cancelled by user ${userId}`);
-
-    return { orderId, cancelled: true };
   }
 
   async getOrderStatus(orderId: number, userId: number) {

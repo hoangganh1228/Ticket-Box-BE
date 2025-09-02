@@ -1,20 +1,52 @@
 import { Type } from "class-transformer";
-import { IsArray, IsEmail, IsNumber, IsOptional, IsString, ValidateNested } from "class-validator";
+import { IsArray, IsEmail, IsNumber, IsOptional, IsPositive, IsString, Length, Min, ValidateNested } from "class-validator";
 
 export class BookingItemDto {
   @IsNumber()
-  ticketId: number;
+  @IsPositive()
+  ticket_id: number;  
 
   @IsNumber()
-  showId: number;
+  @IsPositive()
+  show_id: number;    
 
   @IsNumber()
+  @Min(1)
   quantity: number;
+
+  @IsNumber()
+  unit_price: number;  
+
+  @IsNumber()
+  total_price: number; 
+
+  @IsNumber()
+  @Min(0)
+  discount_amount: number; 
+
+  @IsNumber()
+  final_price: number;     
+
+  @IsOptional()
+  @IsString()
+  @Length(0, 1000)
+  special_requests?: string; 
 }
 
 export class CreateBookingDto {
   @IsNumber()
-  eventId: number;
+  @IsPositive()
+  event_id: number;        
+
+  @IsNumber()
+  total_amount: number;    
+
+  @IsNumber()
+  @Min(0)
+  discount_amount: number; 
+
+  @IsNumber()
+  final_amount: number;    
 
   @IsArray()
   @ValidateNested({ each: true })

@@ -157,128 +157,113 @@ export class RedisService implements OnModuleInit {
     return this.del(`shows:${eventId}`);
   }
 
-  async atomicReserveInventory(
-    ticketId: number, 
-    userId: number, 
-    quantity: number, 
-    ttlSeconds: number = 300
-  ) : Promise<{ success: boolean; available: number; reserved: number }> {
+  async setReservedTicket(ticketId: number, userId: number, quantity: number, ttlSeconds: number): Promise<void> {
+    const reservedKey = `ticket:${ticketId}:reserved:${userId}`;
+    const lockKey = `ticket:${ticketId}:lock:${userId}`;
+
+    await this.redis.setex(reservedKey, ttlSeconds, quantity.toString());
+    await this.redis.setex(lockKey, ttlSeconds, userId.toString());
+    
+    this.logger.log(`🔒 Reserved ${quantity} tickets for user ${userId}, ticket ${ticketId}`);
+  }   
+
+  async getReservedTicket(ticketId: number): Promise<number> {
+    const reservedKeys = `ticket:${ticketId}:reserved:*`;
+    let totalReserved = 0;
+    for(const key of reservedKeys) {
+      const value = await this.redis.get(key)
+      if (value) {
+        totalReserved += parseInt(value)
+      }
+    }
+    return totalReserved;
+  }
+
+  async releaseReservedTicket(ticketId: number, userId: number): Promise<boolean> {
+    const reservedKey = `ticket:${ticketId}:reserved:${userId}`;
+    const lockKey = `ticket:${ticketId}:lock:${userId}`;
+
+    try {
+      await this.redis.del(reservedKey);
+      await this.redis.del(lockKey);
+      this.logger.log(`🔓 Released reserved tickets for user ${userId}, ticket ${ticketId}`);
+      return true;
+    } catch (error) {
+      this.logger.error('Release reserved tickets error:', error);
+      return false;
+    }
+  }
+
+  async confirmReservedTicket(ticketId: number, userId: number): Promise<boolean> {
+    const reservedKey = `ticket:${ticketId}:reserved:${userId}`;
+    const confirmedKey = `ticket:${ticketId}:confirmed:${userId}`;
+    
+    try {
+      await this.redis.rename(reservedKey, confirmedKey);
+      await this.redis.expire(confirmedKey, 86400);
+
+      this.logger.log(`✅ Confirmed reserved tickets for user ${userId}, ticket ${ticketId}`);
+      return true;
+    } catch (error) {
+      this.logger.error(`Failed to confirm reserved tickets:`, error);
+      return false;
+    }
+  }
+
+  async getTicketTracking(ticketId: number): Promise<{
+    reserved: number;
+    confirmed: number;
+  }> {
+    const reservedKeys = await this.redis.keys(`ticket:${ticketId}:reserved:*`)
+    const confirmedKeys = await this.redis.keys(`ticket:${ticketId}:confirmed:*`)
+
+    let reservedTotal = 0;
+    for(const key of reservedKeys) {
+      const value = await this.redis.get(key)
+      if (value) {
+        reservedTotal += parseInt(value)
+      }
+    }
+
+    let confirmedTotal = 0;
+    for(const key of confirmedKeys) {
+      const value = await this.redis.get(key)
+      if (value) {
+        confirmedTotal += parseInt(value)
+      }
+    }
+
+    return {
+      reserved: reservedTotal,
+      confirmed: confirmedTotal,
+    }
+  }
+
+
+  async cleanupExpiredReservations(): Promise<void> {
     const script = `
-      local stockKey = KEYS[1]
-      local reservedKey = KEYS[2]
-      local lockKey = KEYS[3]
+      local pattern = ARGV[1]
+      local keys = redis.call('KEYS', pattern)
+      local count = 0
       
-      local stock = redis.call('GET', stockKey)
-      if not stock then return {0, 0, 0} end
-
-      stock = tonumber(stock)
-      local qty = tonumber(ARGV[1])
-      local ttl = tonumber(ARGV[2])
-      local userId = ARGV[3]
-
-      if stock < qty then return {0, stock, 0} end
-
-      redis.call('DECRBY', stockKey, qty)
-      redis.call('SETEX', reservedKey, ttl, tostring(qty))
-      redis.call('SETEX', lockKey, ttl, userId)
-
-      return {1, stock - qty, qty}
+      for i, key in inpair(keys) do
+        local ttl = redis.call('TTL', key)
+        if ttl < 0 then
+          redis.call('DEL', key)
+          count = count + 1
+        end
+      end
+      return count
     `
 
-    const keys = [
-      `ticket:${ticketId}:available`,
-      `ticket:${ticketId}:reserved:${userId}`,
-      `ticket:${ticketId}:lock:${userId}`,
-    ]
-    const args = [quantity, ttlSeconds, userId]
     try {
-      const results = await this.redis.eval(script, keys.length, ...keys, ...args)
-      const [success, available, reserved] = results as [number, number, number]
-      return {
-        success: success === 1,
-        available: available,
-        reserved: reserved,
-      }
+      const result = await this.redis.eval(script, 0, 'ticket:*:reserved:*');
+      this.logger.log(`🧹 Cleaned up ${result} expired reservations`);
     } catch (error) {
-      console.error('Atomic reserve inventory error:', error)
-      return { success: false, available: 0, reserved: 0 }
-    }
-  }
-  
-  // trả lại số lượng vé đã giữ (reserve) về kho trong Redis
-  async atomicReleaseInventory(
-    ticketId: number, 
-    userId: number, 
-  ): Promise<{success: boolean; released: number}> {
-    const script = `
-      local stockKey = KEYS[1]
-      local reservedKey = KEYS[2]
-      local lockKey = KEYS[3]
-      
-      local reserved = redis.call('GET', reservedKey)
-      if not reserved then return {0, 0} end
-
-      local qty = tonumber(reserved)
-      redis.call('INCRBY', stockKey, qty)
-      redis.call('DEL', reservedKey)
-      redis.call('DEL', lockKey)
-
-      return {1, qty}
-    `
-
-    const keys = [
-      `ticket:${ticketId}:available`,
-      `ticket:${ticketId}:reserved:${userId}`,
-      `ticket:${ticketId}:lock:${userId}`,
-    ]
-    try {
-      const results = await this.redis.eval(script, keys.length, ...keys)
-      const [success, released] = results as [number, number]
-      return {
-        success: success === 1,
-        released: released,
-      }
-    } catch (error) {
-      console.error('Atomic release inventory error:', error)
-      return { success: false, released: 0 }
+      this.logger.error('Cleanup failed:', error);
     }
   }
 
-  // khi thanh toán thành công để chuyển trạng thái vé từ "đã giữ tạm thời" sang "đã xác nhận".
-  async atomicConfirmInventory(
-    ticketId: number, 
-    userId: number, 
-  ): Promise<{success: boolean, confirmed: number}> {
-    const script = `
-      local reservedKey = KEYS[1]
-      local confirmedKey = KEYS[2]
-
-      local reserved = redis.call('GET', reservedKey)
-      if not reserved then return {0, 0} end
-
-      local qty = tonumber(reserved)
-      redis.call('RENAME', reservedKey, confirmedKey)
-      redis.call('EXPIRE', confirmedKey, 86400) -- 24 hours
-
-      return {1, qty}
-    `
-
-    const keys = [
-      `ticket:${ticketId}:reserved:${userId}`,
-      `ticket:${ticketId}:confirmed:${userId}`,
-    ]
-    try {
-      const results = await this.redis.eval(script, keys.length, ...keys)
-      const [success, confirmed] = results as [number, number]
-      return {
-        success: success === 1,
-        confirmed: confirmed,
-      }
-    } catch (error) {
-      console.error('Atomic confirm inventory error:', error)
-      return { success: false, confirmed: 0 }
-    }
-  }
 
   async initializeTicketInventory(ticketId: number, totalQuantity: number): Promise<void> {
     const key = `ticket:${ticketId}:available`
@@ -315,30 +300,6 @@ export class RedisService implements OnModuleInit {
       available: available ? parseInt(available) : 0,
       reserved: reservedTotal,
       confirmed: confirmedTotal,
-    }
-  }
-
-  async cleanupExpiredReservations(): Promise<void> {
-    const script = `
-      local pattern = ARGV[1]
-      local keys = redis.call('KEYS', pattern)
-      local count = 0
-
-      for i, key in inpair(keys) do
-        local ttl = redis.call('TTL', key)
-        if ttl < 0 then
-          redis.call('DEL', key)
-          count = count + 1
-        end
-      end
-      return count
-    `
-
-    try {
-      const result = await this.redis.eval(script, 0, 'ticket:*:reserved:*');
-      this.logger.log(`🧹 Cleaned up ${result} expired reservations`);
-    } catch (error) {
-      this.logger.error('Cleanup failed:', error);
     }
   }
 

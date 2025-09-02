@@ -9,6 +9,7 @@ import { RedisModule } from 'src/common/redis/redis.module';
 import { RabbitmqModule } from 'src/common/rabbitmq/rabbitmq.module';
 import { BookingController } from './booking.controller';
 import { Payments } from 'src/database/entities/Payments';
+import { PaymentProcessor } from './payment.processor';
 
 @Module({
   imports: [
@@ -16,8 +17,8 @@ import { Payments } from 'src/database/entities/Payments';
     RedisModule,
     RabbitmqModule,
   ],
-  providers: [BookingService],
+  providers: [BookingService, PaymentProcessor],
   controllers: [BookingController],
-  exports: [BookingService],
+  exports: [BookingService, PaymentProcessor],
 })
 export class BookingModule {}

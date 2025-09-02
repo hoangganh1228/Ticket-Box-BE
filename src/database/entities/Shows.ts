@@ -8,8 +8,8 @@ import {
 } from 'typeorm';
 import { Events } from './Events';
 import { Tickets } from './Tickets';
-import { BaseEntity } from 'src/common/base/base.entity';
 import { OrderItems } from './OrderItems';
+import { BaseEntity } from '../../common/base/base.entity';
 
 @Entity('shows')
 export class Shows extends BaseEntity {

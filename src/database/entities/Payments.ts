@@ -20,6 +20,10 @@ export class Payments {
   @Column()
   user_id: number;
 
+  // ✅ THÊM CỘT order_id
+  @Column({ nullable: true })
+  order_id: number;
+
   @Column({ type: 'decimal', precision: 12, scale: 2 })
   amount: number;
 

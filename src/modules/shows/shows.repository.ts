@@ -19,6 +19,9 @@ export class ShowsRepository extends BaseRepository<Shows> {
   }
   
   async findById(showId: number): Promise<Shows | null> {
-    return this.repository.findOne({ where: { id: showId } });
+    return this.repository.findOne({ 
+      where: { id: showId }, 
+      relations: ['tickets'] 
+    });
   }
 }

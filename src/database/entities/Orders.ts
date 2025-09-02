@@ -10,7 +10,7 @@ import {
 } from 'typeorm';
 import { Users } from './Users';
 import { Events } from './Events';
-import { ORDER_STATUS } from 'src/common/enums/order_status.enum';
+import { ORDER_STATUS } from '../../common/enums/order_status.enum';
 import { Payments } from './Payments';
 import { OrderItems } from './OrderItems';
 

@@ -27,13 +27,13 @@ export class ShowsController {
     return this.showsService.findAllByEvent(eventId);
   }
 
-  // @Get(':eventId/showings/:id')
-  // findOne(
-  //   @Param('eventId', ParseIntPipe) eventId: number,
-  //   @Param('id', ParseIntPipe) id: number,
-  // ) {
-  //   return this.showsService.findOne(id);
-  // }
+  @Get(':eventId/showings/:showId')
+  findOne(
+    @Param('eventId', ParseIntPipe) eventId: number,
+    @Param('showId', ParseIntPipe) showId: number,
+  ) {
+    return this.showsService.findOne(eventId, showId);
+  }
 
 
   @Delete(':eventId/showings/:id')

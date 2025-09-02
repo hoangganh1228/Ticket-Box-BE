@@ -39,7 +39,7 @@ export class EventsService extends BaseService<Events> {
   async publish(eventId: number) {
     const event = await this.eventsRepo.findById(eventId);
     if(!event) throw new NotFoundException(`Event with id "${eventId}" not found`);
-    event.status = ApprovalStatus.APPROVED;
+    event.status = ApprovalStatus.PENDING;
     return this.eventsRepo.update(eventId, event);
   }
 

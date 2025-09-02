@@ -11,4 +11,5 @@ export enum PAYMENT_STATUS {
   FAILED = 'failed',
   CANCELLED = 'cancelled',
   REFUNDED = 'refunded',
+  COMPLETED = 'completed',
 }

@@ -3,12 +3,13 @@ import { JwtAccessGuard } from '../auth/guards/jwt-access.guard';
 import { BookingService } from './booking.service';
 import { CreateBookingDto } from './dto/create-booking.dto';
 
-@Controller('booking')
+@Controller('events/:eventId')
 // @UseGuards(JwtAccessGuard)
 export class BookingController {
   constructor(private readonly bookingService: BookingService) {}
 
-  @Post('orders')
+  
+  @Post('booking')
   async createBooking(@Req() req: any, @Body() dto: CreateBookingDto) {
     const userId = req.user?.sub ?? 1; // Fallback for testing
     return this.bookingService.createBooking(userId, dto);

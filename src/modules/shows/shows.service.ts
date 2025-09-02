@@ -7,11 +7,13 @@ import { CreateShowWithTicketsDto } from './dto/create-show.dto';
 import { validateShowTimes, validateTicketTimes, validateTicketQuantities } from 'src/common/utils/validateTime.util';
 import { RedisService } from 'src/common/redis/redis.service';
 import { TicketsRepository } from '../tickets/tickets.repository';
+import { EventsRepository } from '../events/repositories/events.repository';
 
 @Injectable()
 export class ShowsService {
   constructor(
     private readonly showsRepository: ShowsRepository,
+    private readonly eventsRepository: EventsRepository,
     private readonly ticketRepository: TicketsRepository,
     private readonly dataSource: DataSource,
     private readonly redisService: RedisService,
@@ -100,7 +102,16 @@ export class ShowsService {
     return this.showsRepository.findAllByEvent(eventId);
   }
 
-  async findOne(showId: number): Promise<Shows | null> {
+  async findOne(eventId: number, showId: number): Promise<Shows | null> {
+    
+    const event = await this.eventsRepository.findById(eventId);
+    if (!event) {
+      throw new NotFoundException(`Event with ID ${eventId} not found`);
+    }
+    const show = await this.showsRepository.findById(showId);
+    if (!show) {
+      throw new NotFoundException(`Show with ID ${showId} not found for event ${eventId}`);
+    }
     return this.showsRepository.findById(showId)
   }
 
@@ -112,7 +123,7 @@ export class ShowsService {
   }
 
   async delete(eventId: number, showId: number): Promise<void> {
-    const show = await this.findOne(showId);
+    const show = await this.findOne(eventId, showId);
     if (!show) {
       throw new NotFoundException(`Show with ID ${showId} not found for event ${eventId}`);
     }
@@ -120,7 +131,7 @@ export class ShowsService {
   }
 
   async deleteShow(eventId: number, showId: number): Promise<void> {
-    const show = await this.findOne(showId);
+    const show = await this.findOne(eventId, showId);
     if (!show) {
       throw new NotFoundException(`Show with ID ${showId} not found for event ${eventId}`);
     }
