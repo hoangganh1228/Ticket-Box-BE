@@ -1,17 +1,15 @@
 import {
   Entity,
-  PrimaryGeneratedColumn,
   Column,
   ManyToOne,
   JoinColumn,
 } from 'typeorm';
 import { Events } from './Events';
 import { BUSINESS_TYPE } from '../../common/enums/paymentEvent.enum';
+import { BaseEntity } from 'src/common/base/base.entity';
 
 @Entity('payment_event')
-export class PaymentEvent {
-  @PrimaryGeneratedColumn()
-  id: number;
+export class PaymentEvent extends BaseEntity {
 
   @Column()
   event_id: number;
@@ -34,12 +32,6 @@ export class PaymentEvent {
     default: BUSINESS_TYPE.PERSONAL,
   })
   business_type: BUSINESS_TYPE;
-
-  @Column({ type: 'timestamp', default: () => 'CURRENT_TIMESTAMP' })
-  created_at: Date;
-
-  @Column({ type: 'timestamp', default: () => 'CURRENT_TIMESTAMP' })
-  updated_at: Date;
 
   @ManyToOne(() => Events, (event) => event.paymentEvents)
   @JoinColumn({ name: 'event_id' })
