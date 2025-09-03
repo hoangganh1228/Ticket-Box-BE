@@ -1,0 +1,44 @@
+
+�� LOAD TEST REPORT - 1000 CONCURRENT BOOKING REQUESTS
+=======================================================
+📊 Performance Metrics:
+- Total Requests: 1000
+- Success Rate: 0.00%
+- Success Count: 0
+- Error Count: 1000
+- Successful Orders: 0
+- Total Test Time: 1307ms
+- Requests/Second: 765.11
+
+⏱️ Response Times:
+- Average: 352.53ms
+- Minimum: 177ms
+- Maximum: 537ms
+- Median: 345ms
+
+📈 Response Time Distribution:
+  0-100ms: 0 requests (0.0%)
+  100-500ms: 841 requests (84.1%)
+  500ms-1s: 159 requests (15.9%)
+  1s-3s: 0 requests (0.0%)
+  3s-10s: 0 requests (0.0%)
+  >10s: 0 requests (0.0%)
+
+❌ Error Analysis:
+  read ECONNRESET: 500 times
+  Unknown error: 500 times
+
+🎫 Successful Orders (First 10):
+
+
+�� Test Configuration:
+- Base URL: http://localhost:3001
+- Endpoint: /events/115/booking
+- Event ID: 8
+- Show ID: 2
+- Ticket IDs: 1, 2
+- Concurrent Requests: 500
+- Total Requests: 1000
+
+⏰ Test completed at: 9/3/2025, 10:18:44 AM
+    

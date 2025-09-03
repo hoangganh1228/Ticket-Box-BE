@@ -6,7 +6,7 @@ const CONFIG = {
   BASE_URL: 'http://localhost:3001',
   TOTAL_REQUESTS: 1000,
   CONCURRENT_REQUESTS: 500, // 100 requests đồng thời
-  ENDPOINT: '/events/8/booking',
+  ENDPOINT: '/events/115/booking',
   EVENT_ID: 8,
   SHOW_ID: 2,
   TICKET_IDS: [1, 2],
@@ -14,36 +14,36 @@ const CONFIG = {
 
 // Base payload template
 const BASE_PAYLOAD = {
-  event_id: 8,
-  total_amount: 4000,
-  discount_amount: 0,
-  final_amount: 4000,
-  items: [
-    {
-      ticket_id: 1,
-      show_id: 2,
-      quantity: 2,
-      unit_price: 0,
-      total_price: 0,
-      discount_amount: 0,
-      final_price: 0,
-      special_requests: "Ghi chú cho vé này"
-    },
-    {
-      ticket_id: 2,
-      show_id: 2,
-      quantity: 4,
-      unit_price: 1000,
-      total_price: 4000,
-      discount_amount: 0,
-      final_price: 4000,
-      special_requests: "Ghi chú cho vé ưu đãi"
-    }
+  "event_id": 115,
+  "total_amount": 4000,
+  "discount_amount": 0,
+  "final_amount": 4000,
+  "items": [
+      {
+        "ticket_id": 186,
+        "show_id": 208,
+        "quantity": 2,
+        "unit_price": 0,
+        "total_price": 0,
+        "discount_amount": 0,
+        "final_price": 0,
+        "special_requests": "Ghi chú cho vé này"
+      },
+      {
+        "ticket_id": 187,
+        "show_id": 208,
+        "quantity": 4,
+        "unit_price": 1000,
+        "total_price": 4000,
+        "discount_amount": 0,
+        "final_price": 4000,
+        "special_requests": "Ghi chú cho vé ưu đãi"
+      }
   ],
-  phone: "0123456789",
-  email: "user@example.com",
-  address: "123 Main St",
-  note: "Ghi chú đơn hàng"
+  "phone": "0123456789",
+  "email": "user@example.com",
+  "address": "123 Main St",
+  "note": "Ghi chú đơn hàng"
 };
 
 // Create unique payload for each user

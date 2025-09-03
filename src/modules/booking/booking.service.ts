@@ -30,19 +30,14 @@ export class BookingService {
   async createBooking(userId: number, dto: CreateBookingDto) {
     this.logger.log(`🎫 Starting booking process for user ${userId}, event ${dto.event_id}`);
 
-    // 1. Validate business rules
     await this.validateBookingRequest(dto);
 
-    // 2. Get tickets info
     const tickets = await this.getTicketsInfo(dto.items);
 
-    // 3. Reserve inventory atomically (Redis)
     const reservedItems = await this.reserveInventory(userId, dto.items);
 
-    // 4. Create order and items (Database transaction)
     const order = await this.createOrderTransaction(userId, dto, tickets, reservedItems);
 
-    // 5. Publish to payment queue
     await this.publishToPaymentQueue(order, dto.items, tickets);
 
     this.logger.log(`✅ Booking created successfully: Order ${order.id}`);
