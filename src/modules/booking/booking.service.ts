@@ -4,7 +4,6 @@ import { DataSource, Repository } from 'typeorm';
 import { Orders } from 'src/database/entities/Orders';
 import { OrderItems } from 'src/database/entities/OrderItems';
 import { Tickets } from 'src/database/entities/Tickets';
-import { Shows } from 'src/database/entities/Shows';
 import { RedisService } from 'src/common/redis/redis.service';
 import { RabbitmqService, BookingMessage } from 'src/common/rabbitmq/rabbitmq.service';
 import { ORDER_STATUS } from 'src/common/enums/order_status.enum';
@@ -13,12 +12,6 @@ import { BookingItemDto, CreateBookingDto } from './dto/create-booking.dto';
 @Injectable()
 export class BookingService {
   private readonly logger = new Logger(BookingService.name);
-
-   // ✅ Traffic monitoring
-  private requestCount = 0;
-  private lastResetTime = Date.now();
-  private readonly HIGH_TRAFFIC_THRESHOLD = 50; // requests per minute
-  private readonly RESET_INTERVAL = 60000;
 
   constructor(
     @InjectRepository(Orders)
@@ -34,28 +27,24 @@ export class BookingService {
 
 
   async createBooking(userId: number, dto: CreateBookingDto) {
-    this.logger.log(`🎫 Starting booking process for user ${userId}, event ${dto.event_id}`);
-
+    this.logger.log(`🎫 Queueing booking for user ${userId}, event ${dto.event_id}`);
+  
     await this.validateBookingRequest(dto);
-
-    const tickets = await this.getTicketsInfo(dto.items);
-
-    const reservedItems = await this.reserveInventory(userId, dto.items);
-
-    const order = await this.createOrderTransaction(userId, dto, tickets, reservedItems);
-
-    // await this.publishToPaymentQueue(order, dto.items, tickets);
-
-    this.logger.log(`✅ Booking created successfully: Order ${order.id}`);
-
+  
+    const bookingId = crypto.randomUUID();
+    await this.redisService.set(`booking:idem:${bookingId}`, { status: 'PENDING' }, 300);
+  
+    await this.rabbitmqService.publishBookingRequest({
+      bookingId,
+      userId,
+      dto,
+      retryCount: 0,
+    });
+  
     return {
-      orderId: order.id,
-      orderNumber: order.order_number,
-      status: order.status,
-      amount: order.final_amount,
-      expiresAt: order.expires_at,
-      message: 'Tickets reserved successfully. Please complete payment within 5 minutes.',
-      paymentUrl: `/payment/${order.id}`
+      status: 'QUEUED',
+      bookingId,
+      message: 'Your booking request is being processed. Please wait...',
     };
   }
 
@@ -432,7 +421,7 @@ export class BookingService {
       expiresAt: order.expires_at.toISOString(),
     };
 
-    await this.rabbitmqService.publishBooking(message);
+    await this.rabbitmqService.publishPayment(message);
   }
 
   private generateOrderNumber(): string {

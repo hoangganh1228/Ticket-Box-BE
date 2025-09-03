@@ -2,6 +2,7 @@ import { Body, Controller, Get, Param, ParseIntPipe, Post, Req, UseGuards } from
 import { JwtAccessGuard } from '../auth/guards/jwt-access.guard';
 import { BookingService } from './booking.service';
 import { CreateBookingDto } from './dto/create-booking.dto';
+import { ProcessPaymentDto } from './dto/payment.dto';
 
 @Controller('events/:eventId')
 // @UseGuards(JwtAccessGuard)
@@ -37,4 +38,12 @@ export class BookingController {
   async getTicketInventory(@Param('ticketId', ParseIntPipe) ticketId: number) {
     return this.bookingService.getTicketInventory(ticketId);
   }
+
+  @Post('orders/:orderId/payment')
+  async processPayment(@Req() req: any, @Param('orderId', ParseIntPipe) orderId: number, @Body() dto: ProcessPaymentDto) {
+    const userId = req.user?.sub ?? 1;
+    return this.bookingService.processPayment(orderId, userId, dto.paymentMethod);
+  }
+
+
 }

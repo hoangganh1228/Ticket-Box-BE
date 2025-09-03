@@ -64,6 +64,9 @@ export class Orders {
   @Column({ length: 255, nullable: true })
   note: string;
 
+  @Column({ length: 255, nullable: true })
+  idempotency_key: string;
+
   @CreateDateColumn()
   created_at: Date;
 
@@ -86,4 +89,5 @@ export class Orders {
 
   @OneToMany(() => Payments, (payment) => payment.order)
   payments: Payments[];
+
 }

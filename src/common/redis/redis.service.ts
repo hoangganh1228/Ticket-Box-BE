@@ -239,7 +239,6 @@ export class RedisService implements OnModuleInit {
     }
   }
 
-
   async cleanupExpiredReservations(): Promise<void> {
     const script = `
       local pattern = ARGV[1]

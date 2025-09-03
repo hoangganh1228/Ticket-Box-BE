@@ -25,12 +25,10 @@ export class PaymentProcessor implements OnModuleInit {
   ) {}
 
   async onModuleInit() {
-    // ✅ Subscribe to booking queue khi module khởi động
     await this.subscribeToBookingQueue();
     this.logger.log('💳 Payment Processor initialized');
   }
 
-  // ✅ Subscribe to booking queue để xử lý payment
   private async subscribeToBookingQueue() {
     try {
       await this.rabbitmqService.consume(async (message: BookingMessage) => {

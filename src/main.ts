@@ -20,6 +20,10 @@ async function bootstrap() {
   }))
   app.useGlobalFilters(new HttpExceptionFilter());
 
+  console.log("Hello World");
+  
+  console.log(process.env.PORT);
+  
 
   await app.listen(process.env.PORT ?? 3000);
 }
