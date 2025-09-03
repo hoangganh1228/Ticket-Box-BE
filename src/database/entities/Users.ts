@@ -6,11 +6,10 @@ import { Events } from './Events';
 import { USER_GENDER } from '../../common/enums/user.enum';
 import { Exclude } from 'class-transformer';
 import { Roles } from './Roles';
+import { BaseEntity } from '../../common/base/base.entity';
 
 @Entity('users')
-export class Users {
-  @PrimaryGeneratedColumn()
-  id: number;
+export class Users extends BaseEntity {
 
   @Column({ length: 255, nullable: true })
   username: string;
@@ -42,12 +41,6 @@ export class Users {
 
   @Column({ type: 'date', nullable: true })
   date_of_birth: Date;
-
-  @Column({ type: 'timestamp', default: () => 'CURRENT_TIMESTAMP' })
-  created_at: Date;
-
-  @Column({ type: 'timestamp', default: () => 'CURRENT_TIMESTAMP' })
-  updated_at: Date;
 
   @OneToMany(() => Roles, (role) => role.id)
   role: Roles;

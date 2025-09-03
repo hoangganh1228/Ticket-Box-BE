@@ -2,8 +2,9 @@ import { Injectable, OnModuleInit } from '@nestjs/common';
 import { DiscoveryService, Reflector } from '@nestjs/core';
 import { PermissionRepo } from './permission.repo';
 import { PERMISSION_KEY } from '../../common/decorators/permission.decorator';
-import { In } from 'typeorm';
+import { In, Like } from 'typeorm';
 import { PermissionMetadata } from '../../common/interfaces/permission.interface';
+import { PaginationQueryDto } from '../../common/dto/pagination-query.dto';
 
 @Injectable()
 export class PermissionsService implements OnModuleInit {
@@ -63,20 +64,44 @@ export class PermissionsService implements OnModuleInit {
       await this.permissionRepo.save(formattedPermissions);
     }
   }
-  async getGroupedRoutes() {
-    const routes = await this.permissionRepo.findAll();
+  async getGroupedRoutes(pagination: PaginationQueryDto) {
+    const { page, limit, order = 'ASC', sortBy = 'id', search } = pagination;
 
-    const groupedRoutes = routes.reduce(
+    const pageNumber = parseInt(String(page), 10);
+    const limitNumber = parseInt(String(limit), 10);
+
+    const whereConditions: any = {};
+    if (search) {
+      whereConditions.display_name = Like(`%${search}%`);
+    }
+
+    const [data, total] = await this.permissionRepo.findAndCount({
+      order: { [sortBy]: order, method: 'ASC' },
+      skip: (pageNumber - 1) * limitNumber,
+      take: limitNumber,
+      where: whereConditions,
+    });
+
+    const groupedRoutes = data.reduce(
       (acc, { id, route_code, path, method, display_name }) => {
         if (!acc[path]) {
-          acc[path] = { path, routes: [] };
+          acc[path] = { path, permissions: [] };
         }
-        acc[path].routes.push({ id, route_code, path, method, display_name });
+        acc[path].permissions.push({ id, route_code, path, method, display_name });
         return acc;
       },
       {},
     );
+    const groupedRoutesObj = Object.values(groupedRoutes);
 
-    return Object.values(groupedRoutes);
+    return {
+      data: groupedRoutesObj,
+      pagination: {
+        totalItems: total,
+        page: pageNumber,
+        limit: limitNumber,
+        totalPages: Math.ceil(total / limitNumber),
+      },
+    };
   }
 }

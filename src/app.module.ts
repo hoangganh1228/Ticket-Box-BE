@@ -25,6 +25,7 @@ import { ShowsModule } from './modules/shows/shows.module';
 import { TicketsModule } from './modules/tickets/tickets.module';
 import cloudinaryConfig from './config/cloudinary.config';
 import { CloudinaryModule } from './common/cloudinary/cloudinary.module';
+import { UserRolePermissionModule } from './modules/user-role-permission/user-role-permission.module';
 
 @Module({
   imports: [
@@ -47,6 +48,7 @@ import { CloudinaryModule } from './common/cloudinary/cloudinary.module';
     ShowsModule,
     TicketsModule,
     CloudinaryModule,
+    UserRolePermissionModule,
   ],
   controllers: [AppController],
   providers: [

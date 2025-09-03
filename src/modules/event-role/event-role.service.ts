@@ -60,9 +60,9 @@ export class EventRoleService extends BaseService<EventRoles> {
     return this.eventRoleRepo.update(id, updateEventRoleDto);
   }
 
-  async findAllEventRole() {
+  async   findAllEventRole() {
     const eventRoles = await this.eventRoleRepo.findAll({
-      relations: ['eventRolePermissions', 'eventRolePermissions.permission'],
+      relations: ['eventRolePermissions'],
     });
 
     return eventRoles.map(({ eventRolePermissions, ...role }) => ({

@@ -1,20 +1,20 @@
-import { IsInt, IsOptional, IsString, Min } from 'class-validator';
+import { IsOptional, IsString } from 'class-validator';
 export class PaginationQueryDto {
   @IsOptional()
-  @IsInt()
-  @Min(1)
-  page?: number = 1;
+  page?: string = '1';
 
   @IsOptional()
-  @IsInt()
-  @Min(1)
-  limit?: number = 10;
+  limit?: string = '10';
 
   @IsOptional()
   @IsString()
-  sort?: string;
+  sortBy?: string = 'id';
 
   @IsOptional()
   @IsString()
-  search?: string;
+  search?: string = '';
+
+  @IsOptional()
+  @IsString()
+  order?: 'ASC' | 'DESC' = 'ASC';
 }

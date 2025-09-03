@@ -1,18 +1,11 @@
-import {
-  Controller,
-  Get,
-  Post,
-  Body,
-  Patch,
-  Param,
-  Delete,
-} from '@nestjs/common';
+import { Controller, Get, Query } from '@nestjs/common';
 import { PermissionsService } from './permissions.service';
 import { PermissionRoute } from '../../common/decorators/permission.decorator';
 import {
   PERMISSION_CODE,
   PERMISSION_PATH,
 } from '../../common/constants/permission.constant';
+import { PaginationQueryDto } from '../../common/dto/pagination-query.dto';
 
 @Controller('permissions')
 export class PermissionsController {
@@ -24,7 +17,7 @@ export class PermissionsController {
     'GET',
     'View all permissions',
   )
-  getGroupedRoutes() {
-    return this.permissionsService.getGroupedRoutes();
+  getGroupedRoutes(@Query() pagination: PaginationQueryDto) {
+    return this.permissionsService.getGroupedRoutes(pagination);
   }
 }
