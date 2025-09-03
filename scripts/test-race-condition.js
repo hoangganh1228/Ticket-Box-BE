@@ -4,31 +4,31 @@ const BASE_URL = 'http://localhost:3001';
 
 // Sử dụng data test của bạn
 const BOOKING_DATA = {
-  "event_id": 8,
+  "event_id": 115,
   "total_amount": 4000,
   "discount_amount": 0,
   "final_amount": 4000,
   "items": [
-    {
-      "ticket_id": 1,
-      "show_id": 2,
-      "quantity": 2,
-      "unit_price": 0,
-      "total_price": 0,
-      "discount_amount": 0,
-      "final_price": 0,
-      "special_requests": "Ghi chú cho vé này"
-    },
-    {
-      "ticket_id": 2,
-      "show_id": 2,
-      "quantity": 4,
-      "unit_price": 1000,
-      "total_price": 4000,
-      "discount_amount": 0,
-      "final_price": 4000,
-      "special_requests": "Ghi chú cho vé ưu đãi"
-    }
+      {
+          "ticket_id": 186,
+          "show_id": 208,
+          "quantity": 2,
+          "unit_price": 0,
+          "total_price": 0,
+          "discount_amount": 0,
+          "final_price": 0,
+          "special_requests": "Ghi chú cho vé này"
+      },
+      {
+          "ticket_id": 187,
+          "show_id": 208,
+          "quantity": 4,
+          "unit_price": 1000,
+          "total_price": 4000,
+          "discount_amount": 0,
+          "final_price": 4000,
+          "special_requests": "Ghi chú cho vé ưu đãi"
+      }
   ],
   "phone": "0123456789",
   "email": "user@example.com",
@@ -45,7 +45,7 @@ async function testRaceCondition() {
   const promises = [];
   
   for (let i = 0; i < 5; i++) {
-    const promise = axios.post(`${BASE_URL}/events/8/booking`, BOOKING_DATA)
+    const promise = axios.post(`${BASE_URL}/events/115/booking`, BOOKING_DATA)
       .then(response => {
         const data = response.data;
         console.log(`✅ Request ${i + 1} SUCCESS:`);

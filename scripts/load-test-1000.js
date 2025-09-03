@@ -7,8 +7,8 @@ const CONFIG = {
   TOTAL_REQUESTS: 1000,
   CONCURRENT_REQUESTS: 500, // 100 requests đồng thời
   ENDPOINT: '/events/115/booking',
-  EVENT_ID: 8,
-  SHOW_ID: 2,
+  EVENT_ID: 115,
+  SHOW_ID: 208,
   TICKET_IDS: [1, 2],
 };
 

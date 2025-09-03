@@ -14,6 +14,12 @@ import { BookingItemDto, CreateBookingDto } from './dto/create-booking.dto';
 export class BookingService {
   private readonly logger = new Logger(BookingService.name);
 
+   // ✅ Traffic monitoring
+  private requestCount = 0;
+  private lastResetTime = Date.now();
+  private readonly HIGH_TRAFFIC_THRESHOLD = 50; // requests per minute
+  private readonly RESET_INTERVAL = 60000;
+
   constructor(
     @InjectRepository(Orders)
     private readonly ordersRepo: Repository<Orders>,
@@ -38,7 +44,7 @@ export class BookingService {
 
     const order = await this.createOrderTransaction(userId, dto, tickets, reservedItems);
 
-    await this.publishToPaymentQueue(order, dto.items, tickets);
+    // await this.publishToPaymentQueue(order, dto.items, tickets);
 
     this.logger.log(`✅ Booking created successfully: Order ${order.id}`);
 
@@ -49,8 +55,132 @@ export class BookingService {
       amount: order.final_amount,
       expiresAt: order.expires_at,
       message: 'Tickets reserved successfully. Please complete payment within 5 minutes.',
+      paymentUrl: `/payment/${order.id}`
     };
   }
+
+  async processPayment(orderId: number, userId: number, paymentMethod: string) {
+    this.logger.log(`🎫 Processing payment for order ${orderId} for user ${userId} with method ${paymentMethod}`);
+
+    const order = await this.ordersRepo.findOne({
+      where: { id: orderId, user_id: userId },
+      relations: ['orderItems', 'orderItems.ticket'],
+    });
+    
+    if(!order) {
+      throw new NotFoundException('Order not found');
+    }
+
+    if (order.status !== ORDER_STATUS.PENDING) {
+      throw new BadRequestException('Order is not in pending status');
+    }
+
+    if (new Date() > order.expires_at) {
+      // Tự động cancel order hết hạn
+      await this.cancelExpiredOrder(orderId, userId);
+      throw new BadRequestException('Order has expired');
+    }
+
+    await this.publishToPaymentQueue(order, order.orderItems, []);
+
+    this.logger.log(`💳 Payment initiated for order ${orderId}`);
+
+    return {
+      orderId: order.id,
+      status: 'PAYMENT_PROCESSING',
+      message: 'Payment is being processed. Please wait...',
+    };
+
+  }
+
+  private async cancelExpiredOrder(orderId: number, userId: number) {
+    const queryRunner = this.dataSource.createQueryRunner();
+    await queryRunner.connect();
+    await queryRunner.startTransaction();
+
+    try {
+      const order = await queryRunner.manager.findOne(Orders, {
+        where: { id: orderId, user_id: userId },
+        relations: ['orderItems'],
+      });
+
+      if (order && order.status === ORDER_STATUS.PENDING) {
+        // Restore inventory
+        for (const item of order.orderItems) {
+          const ticket = await queryRunner.manager.findOne(Tickets, {
+            where: { id: item.ticket_id }
+          });
+          
+          if (ticket) {
+            await queryRunner.manager.update(Tickets, item.ticket_id, {
+              total_ticket: ticket.total_ticket + item.quantity
+            });
+          }
+        }
+  
+        // Update order status
+        await queryRunner.manager.update(Orders, orderId, { 
+          status: ORDER_STATUS.CANCELLED 
+        });
+  
+        // Release Redis reservations
+        for (const item of order.orderItems) {
+          await this.redisService.releaseReservedTicket(item.ticket_id, userId);
+        }
+  
+        await queryRunner.commitTransaction();
+        this.logger.log(`⏰ Order ${orderId} expired and cancelled`);
+      }
+    } catch (error) {
+      await queryRunner.rollbackTransaction();
+      throw error;
+    } finally {
+      await queryRunner.release();
+    }
+  }
+
+  async getOrderForPayment(orderId: number, userId: number) {
+    const order = await this.ordersRepo.findOne({
+      where: { id: orderId, user_id: userId },
+      relations: ['orderItems', 'orderItems.ticket', 'orderItems.show'],
+    });
+  
+    if (!order) {
+      throw new NotFoundException('Order not found');
+    }
+  
+    if (order.status !== ORDER_STATUS.PENDING) {
+      throw new BadRequestException('Order is not in pending status');
+    }
+  
+    // Kiểm tra hết hạn
+    const isExpired = new Date() > order.expires_at;
+    if (isExpired) {
+      await this.cancelExpiredOrder(orderId, userId);
+      throw new BadRequestException('Order has expired');
+    }
+  
+    return {
+      orderId: order.id,
+      orderNumber: order.order_number,
+      amount: order.final_amount,
+      expiresAt: order.expires_at,
+      timeRemaining: Math.max(0, Math.floor((order.expires_at.getTime() - Date.now()) / 1000)),
+      items: order.orderItems.map(item => ({
+        ticketName: item.ticket.name,
+        quantity: item.quantity,
+        unitPrice: item.unit_price,
+        totalPrice: item.total_price,
+        specialRequests: item.special_requests,
+      })),
+      customerInfo: {
+        phone: order.phone,
+        email: order.email,
+        address: order.address,
+      }
+    };
+  }
+  
 
   private async validateBookingRequest(dto: CreateBookingDto) {
     if (!dto.items?.length) {
