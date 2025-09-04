@@ -1,0 +1,24 @@
+{
+  "summary": {
+    "totalRequests": 10000,
+    "successfulRequests": 6271,
+    "failedRequests": 3729,
+    "successRate": "62.71%",
+    "totalTime": "26553ms",
+    "requestsPerSecond": "376.61",
+    "concurrentRequests": 5000
+  },
+  "responseTime": {
+    "average": "8897.75ms",
+    "minimum": "2370ms",
+    "maximum": "13619ms",
+    "p50": "9363ms",
+    "p90": "12090ms",
+    "p95": "12815ms",
+    "p99": "13527ms"
+  },
+  "errors": {
+    "500": 3729
+  },
+  "successfulBookings": []
+}

@@ -64,7 +64,7 @@ export class Orders {
   @Column({ length: 255, nullable: true })
   note: string;
 
-  @Column({ length: 255, nullable: true })
+  @Column({ length: 255, nullable: true, unique: true })
   idempotency_key: string;
 
   @CreateDateColumn()

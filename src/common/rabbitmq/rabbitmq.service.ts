@@ -54,9 +54,6 @@ export class RabbitmqService implements OnModuleInit, OnModuleDestroy {
   // Booking queue
   private readonly bookingQueue = 'booking.queue';
   private readonly bookingRetryQueue = 'booking.queue.retry';
-  private readonly bookingExchange = 'booking.exchange';
-  private readonly bookingRoutingKey = 'booking.process';
-  private readonly bookingRetryRoutingKey = 'booking.retry';
   private readonly bookingDeadLetterQueue = 'booking.queue.dlq';
 
 
@@ -195,24 +192,36 @@ export class RabbitmqService implements OnModuleInit, OnModuleDestroy {
   }
 
 
-  async publishToDeadLetter(message: BookingMessage, reason: string): Promise<void> {
+  async publishToDeadLetter(message: BookingMessage | BookingRequestMessage, reason: string, type: 'payment' | 'booking' = 'payment'): Promise<void> {
     if (!this.channel) throw new Error('Channel not initialized');
-
+  
     const deadLetterMessage = {
       ...message,
       reason,
+      type,
       timestamp: new Date().toISOString(),
     };
-
+  
+    // ✅ Chọn exchange và routing key dựa trên type
+    const exchange = type === 'payment' ? this.deadLetterExchangePayment : '';
+    const routingKey = type === 'payment' ? 'dead_letter' : this.bookingDeadLetterQueue;
+  
     await this.channel.publish(
-      this.deadLetterExchangePayment,
-      'dead_letter',
+      exchange,
+      routingKey,
       Buffer.from(JSON.stringify(deadLetterMessage)),
       {
         persistent: true,
       }
     );
-    this.logger.log(`💀 Sent order ${message.orderId} to dead letter queue: ${reason}`);
+    
+    const messageId = 'orderId' in message ? message.orderId : message.bookingId;
+    this.logger.log(`💀 Sent ${type} ${messageId} to dead letter queue: ${reason}`);
+  }
+  
+  // ✅ Thêm method riêng cho booking DLQ
+  async publishBookingToDeadLetter(message: BookingRequestMessage, reason: string): Promise<void> {
+    return this.publishToDeadLetter(message, reason, 'booking');
   }
 
   async getQueueStats(): Promise<{

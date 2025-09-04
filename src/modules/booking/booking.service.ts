@@ -8,7 +8,7 @@ import { RedisService } from 'src/common/redis/redis.service';
 import { RabbitmqService, BookingMessage } from 'src/common/rabbitmq/rabbitmq.service';
 import { ORDER_STATUS } from 'src/common/enums/order_status.enum';
 import { BookingItemDto, CreateBookingDto } from './dto/create-booking.dto';
-
+import * as crypto from 'crypto';
 @Injectable()
 export class BookingService {
   private readonly logger = new Logger(BookingService.name);
@@ -39,6 +39,7 @@ export class BookingService {
       userId,
       dto,
       retryCount: 0,
+      eventId: dto.event_id,
     });
   
     return {

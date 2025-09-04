@@ -11,6 +11,7 @@ import { ORDER_STATUS } from "src/common/enums/order_status.enum";
 export interface BookingRequestMessage {
   bookingId: string;
   userId: number;
+  eventId?: number;
   dto: CreateBookingDto;
   retryCount?: number;
 }
@@ -105,7 +106,7 @@ export class BookingProcessor implements OnModuleInit {
           order_number: this.orderNo(),
           user_id: userId,
           event_id: dto.event_id,
-          status: ORDER_STATUS  .PENDING,
+          status: ORDER_STATUS.PENDING,
           total_amount: dto.total_amount,
           discount_amount: dto.discount_amount,
           final_amount: dto.final_amount,
@@ -117,7 +118,7 @@ export class BookingProcessor implements OnModuleInit {
           idempotency_key: idempotencyKey, // cần cột + unique index
         });
       } catch (error) {
-        if (String(error?.code) === '23505') {
+        if (String(error?.code) === 'ER_DUP_ENTRY') { // ✅ MySQL duplicate key error
           this.logger.log(`Idempotent hit for ${message.bookingId}, skip create order`);
         } else {
           throw error;
@@ -146,7 +147,15 @@ export class BookingProcessor implements OnModuleInit {
       }
     } catch (error) {
       await qr.rollbackTransaction();
-      throw error;
+      
+      // ✅ Phân loại lỗi
+      if (this.isTransient(error)) {
+        throw new TransientError(error.message);
+      }
+      
+      // ✅ Business error → không cần gửi vào DLQ ở đây
+      // Vì đã có logic xử lý ở handle() method
+      throw new BusinessError(error.message);
     } finally {
       await qr.release();
     }
@@ -154,8 +163,12 @@ export class BookingProcessor implements OnModuleInit {
 
   private isTransient(e: any) {
     const m = String(e?.message || e);
-    return ['ECONNRESET','ETIMEDOUT','ECONNREFUSED','Deadlock','deadlock','Lock wait timeout','Connection lost','read ECONNRESET']
-      .some(s => m.includes(s));
+    return [
+      'ECONNRESET', 'ETIMEDOUT', 'ECONNREFUSED', 
+      'Deadlock', 'deadlock', 'Lock wait timeout', 
+      'Connection lost', 'read ECONNRESET',
+      'TransientError' // ✅ Thêm TransientError
+    ].some(s => m.includes(s));
   }
 
   private orderNo() {

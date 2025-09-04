@@ -2,6 +2,7 @@ import { Entity, PrimaryGeneratedColumn, Column, ManyToOne, UpdateDateColumn, Cr
 import { Orders } from './Orders';
 import { Tickets } from './Tickets';
 import { Shows } from './Shows';
+import { SEAT_STATUS } from 'src/common/enums/seat_status.enum';
 
 @Entity('order_items')
 export class OrderItems {
@@ -34,6 +35,9 @@ export class OrderItems {
 
   @Column({ length: 255, nullable: true })
   special_requests: string; // Yêu cầu đặc biệt
+
+  @Column({ type: 'int', nullable: true })
+  seat_id: number | null; // gắn ghế cụ thể
 
   @CreateDateColumn()
   created_at: Date;
