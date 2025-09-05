@@ -242,6 +242,9 @@ export class EventsService extends BaseService<Events> {
   }
 
   async getPendingEvents() {
-    return this.eventsRepo.findAll({ where: { status: ApprovalStatus.PENDING } });
+    return this.eventsRepo.findAll({
+      where: { status: ApprovalStatus.PENDING },
+      order: { created_at: 'DESC' }
+    });
   }
 }
