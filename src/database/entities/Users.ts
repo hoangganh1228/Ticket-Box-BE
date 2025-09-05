@@ -1,4 +1,11 @@
-import { Entity, PrimaryGeneratedColumn, Column, OneToMany } from 'typeorm';
+import {
+  Entity,
+  PrimaryGeneratedColumn,
+  Column,
+  OneToMany,
+  JoinColumn,
+  ManyToOne,
+} from 'typeorm';
 import { Orders } from './Orders';
 import { Payments } from './Payments';
 import { EventMemberships } from './EventMemberships';
@@ -10,7 +17,6 @@ import { BaseEntity } from '../../common/base/base.entity';
 
 @Entity('users')
 export class Users extends BaseEntity {
-
   @Column({ length: 255, nullable: true })
   username: string;
 
@@ -22,8 +28,6 @@ export class Users extends BaseEntity {
 
   @Column({ length: 50, unique: true, nullable: true })
   slug: string;
-  @Column({ nullable: true })
-  role_id: number;
 
   @Column({ length: 255 })
   @Exclude()
@@ -31,6 +35,9 @@ export class Users extends BaseEntity {
 
   @Column({ default: true })
   is_active: boolean;
+
+  @Column()
+  role_id: number;
 
   @Column({
     type: 'enum',
@@ -41,9 +48,6 @@ export class Users extends BaseEntity {
 
   @Column({ type: 'date', nullable: true })
   date_of_birth: Date;
-
-  @OneToMany(() => Roles, (role) => role.id)
-  role: Roles;
 
   @OneToMany(() => Orders, (order) => order.user)
   orders: Orders[];

@@ -6,6 +6,7 @@ import { In } from 'typeorm';
 import { PermissionRepo } from '../permissions/permission.repo';
 import { AddOrUpdatePermissionInRoleDto } from './dto/add-or-update-permission-in-role.dto';
 import { UserRolePermissionsRepository } from '../user-role-permission/user-role-permisson.repo';
+import { CreateRoleDto } from './dto/create-role.dto';
 
 @Injectable()
 export class RolesService extends BaseService<Roles> {
@@ -79,8 +80,21 @@ export class RolesService extends BaseService<Roles> {
 
   async checkPermissionUser(
     userId: number,
-    permissionCode: string,
+    routerCode: string,
   ): Promise<boolean> {
-    return this.roleRepo.checkPermissionUser(userId, permissionCode);
+    return this.roleRepo.checkPermissionUser(userId, routerCode);
+  }
+  async createRole(data: CreateRoleDto) {
+    const { display_name } = data;
+    const existingRole = await this.roleRepo.findOne({
+      where: { display_name },
+    });
+    if (existingRole) throw new Error('Role already exists');
+    const roleCode = display_name
+      .toLowerCase()
+      .replace(/ /g, '_')
+      .replace(/[^\w-]+/g, '');
+
+    return this.roleRepo.create({ ...data, code: roleCode });
   }
 }

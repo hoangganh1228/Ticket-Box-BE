@@ -9,8 +9,8 @@ import { RolesModule } from '../roles/roles.module';
 
 @Module({
   imports: [TypeOrmModule.forFeature([Users]), RolesModule],
-  providers: [UsersRepository, UsersService],
   controllers: [UsersController],
-  exports: [UsersService],
+  providers: [UsersRepository, UsersService],
+  exports: [UsersService,UsersRepository],
 })
 export class UsersModule { }

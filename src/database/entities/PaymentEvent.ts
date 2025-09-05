@@ -5,8 +5,8 @@ import {
   JoinColumn,
 } from 'typeorm';
 import { Events } from './Events';
-import { BUSINESS_TYPE } from '../../common/enums/paymentEvent.enum';
-import { BaseEntity } from 'src/common/base/base.entity';
+import { BUSINESS_TYPE } from '../../../src/common/enums/paymentEvent.enum';
+import { BaseEntity } from '../../../src/common/base/base.entity';
 
 @Entity('payment_event')
 export class PaymentEvent extends BaseEntity {
