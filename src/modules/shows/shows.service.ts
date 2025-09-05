@@ -188,5 +188,9 @@ export class ShowsService {
   async confirmTicket(ticketId: number, userId: number, quantity: number): Promise<void> {
     return this.redisService.confirmTicket(ticketId, userId, quantity);
   }
+
+  async getTicketsByShow(showId : number) : Promise<any> {
+      return this.showsRepository.getTicketsByShow(showId);
+  }
 }
 

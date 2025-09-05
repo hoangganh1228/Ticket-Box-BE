@@ -1,23 +1,20 @@
 import { Entity, PrimaryGeneratedColumn, Column, OneToMany } from 'typeorm';
-import { UserRoles } from './UserRoles';
+import { UserRolePermissions } from './user_role_permissions';
+import { BaseEntity } from '../../common/base/base.entity';
+import { Users } from './Users';
 
 @Entity('roles')
-export class Roles {
-  @PrimaryGeneratedColumn()
-  id: number;
-
+export class Roles extends BaseEntity {
   @Column({ length: 255, nullable: true })
   code: string;
 
   @Column({ length: 255, nullable: true })
   display_name: string;
 
-  @Column({ type: 'timestamp', default: () => 'CURRENT_TIMESTAMP' })
-  created_at: Date;
+  @OneToMany(
+    () => UserRolePermissions,
+    (userRolePermissions) => userRolePermissions.role,
+  )
+  userRolePermissions: UserRolePermissions[];
 
-  @Column({ type: 'timestamp', default: () => 'CURRENT_TIMESTAMP' })
-  updated_at: Date;
-
-  @OneToMany(() => UserRoles, (userRole) => userRole.role)
-  userRoles: UserRoles[];
 }

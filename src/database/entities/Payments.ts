@@ -1,6 +1,5 @@
 import {
   Entity,
-  PrimaryGeneratedColumn,
   Column,
   ManyToOne,
   JoinColumn,
@@ -11,16 +10,14 @@ import {
   PAYMENT_STATUS,
 } from '../../common/enums/payment.enum';
 import { Orders } from './Orders';
+import { BaseEntity } from '../../common/base/base.entity';
 
 @Entity('payments')
-export class Payments {
-  @PrimaryGeneratedColumn()
-  id: number;
+export class Payments extends BaseEntity{
 
   @Column()
   user_id: number;
 
-  // ✅ THÊM CỘT order_id
   @Column({ nullable: true })
   order_id: number;
 
@@ -48,12 +45,6 @@ export class Payments {
 
   @Column({ length: 255, nullable: true })
   failure_msg: string;
-
-  @Column({ type: 'timestamp', default: () => 'CURRENT_TIMESTAMP' })
-  created_at: Date;
-
-  @Column({ type: 'timestamp', default: () => 'CURRENT_TIMESTAMP' })
-  updated_at: Date;
 
   @ManyToOne(() => Users, (user) => user.payments)
   @JoinColumn({ name: 'user_id' })

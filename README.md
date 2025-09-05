@@ -1,98 +1,177 @@
-<p align="center">
-  <a href="http://nestjs.com/" target="blank"><img src="https://nestjs.com/img/logo-small.svg" width="120" alt="Nest Logo" /></a>
-</p>
+# 🚀 NestJS Base Project
 
-[circleci-image]: https://img.shields.io/circleci/build/github/nestjs/nest/master?token=abc123def456
-[circleci-url]: https://circleci.com/gh/nestjs/nest
+A modern, production-ready base project built with **NestJS** framework, featuring **TypeORM** for robust database
+management and **JWT** authentication for secure user sessions.
 
-  <p align="center">A progressive <a href="http://nodejs.org" target="_blank">Node.js</a> framework for building efficient and scalable server-side applications.</p>
-    <p align="center">
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/v/@nestjs/core.svg" alt="NPM Version" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/l/@nestjs/core.svg" alt="Package License" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/dm/@nestjs/common.svg" alt="NPM Downloads" /></a>
-<a href="https://circleci.com/gh/nestjs/nest" target="_blank"><img src="https://img.shields.io/circleci/build/github/nestjs/nest/master" alt="CircleCI" /></a>
-<a href="https://discord.gg/G7Qnnhy" target="_blank"><img src="https://img.shields.io/badge/discord-online-brightgreen.svg" alt="Discord"/></a>
-<a href="https://opencollective.com/nest#backer" target="_blank"><img src="https://opencollective.com/nest/backers/badge.svg" alt="Backers on Open Collective" /></a>
-<a href="https://opencollective.com/nest#sponsor" target="_blank"><img src="https://opencollective.com/nest/sponsors/badge.svg" alt="Sponsors on Open Collective" /></a>
-  <a href="https://paypal.me/kamilmysliwiec" target="_blank"><img src="https://img.shields.io/badge/Donate-PayPal-ff3f59.svg" alt="Donate us"/></a>
-    <a href="https://opencollective.com/nest#sponsor"  target="_blank"><img src="https://img.shields.io/badge/Support%20us-Open%20Collective-41B883.svg" alt="Support us"></a>
-  <a href="https://twitter.com/nestframework" target="_blank"><img src="https://img.shields.io/twitter/follow/nestframework.svg?style=social&label=Follow" alt="Follow us on Twitter"></a>
-</p>
-  <!--[![Backers on Open Collective](https://opencollective.com/nest/backers/badge.svg)](https://opencollective.com/nest#backer)
-  [![Sponsors on Open Collective](https://opencollective.com/nest/sponsors/badge.svg)](https://opencollective.com/nest#sponsor)-->
+## 📋 Table of Contents
 
-## Description
+- [📋 Table of Contents](#-table-of-contents)
+- [✅ Prerequisites](#-prerequisites)
+- [⚡ Installation](#-installation)
+- [🏃‍♂️ Running the App](#️-running-the-app)
+- [🗃️ Database Migrations](#️-database-migrations)
+- [🧪 Testing](#-testing)
+- [📜 Available Scripts](#-available-scripts)
+- [🔧 Key Dependencies](#-key-dependencies)
 
-[Nest](https://github.com/nestjs/nest) framework TypeScript starter repository.
+## ✅ Prerequisites
 
-## Project setup
+Before you begin, ensure you have the following installed:
 
-```bash
-$ npm install
-```
+- **Node.js** `v22+` - JavaScript runtime environment
+- **Yarn** - Package manager (this project uses `yarn`)
+- **MySQL** - Database server instance
 
-## Compile and run the project
+## Installation
+
+1. Clone this repository.
+2. Install the dependencies using `yarn`:
 
 ```bash
-# development
-$ npm run start
-
-# watch mode
-$ npm run start:dev
-
-# production mode
-$ npm run start:prod
+yarn install
 ```
 
-## Run tests
+3. Create a `.env` file in the project root and configure your environment variables:
+
+```env
+# Database Configuration
+PORT=3000
+DB_HOST=localhost
+DB_PORT=3306
+DB_USERNAME=root
+DB_PASSWORD=your_password
+DB_DATABASE=your_database_name
+NODE_ENV=development
+# JWT Configuration
+JWT_SECRET=your_super_secret_key
+```
+
+## 🏃‍♂️ Running the App
+
+### 🔥 Development Mode
+
+Start the application with hot-reload for development:
 
 ```bash
-# unit tests
-$ npm run test
-
-# e2e tests
-$ npm run test:e2e
-
-# test coverage
-$ npm run test:cov
+yarn start:dev
 ```
 
-## Deployment
+The server will start on `http://localhost:3000` (or your configured PORT)
 
-When you're ready to deploy your NestJS application to production, there are some key steps you can take to ensure it runs as efficiently as possible. Check out the [deployment documentation](https://docs.nestjs.com/deployment) for more information.
+### 🚀 Production Mode
 
-If you are looking for a cloud-based platform to deploy your NestJS application, check out [Mau](https://mau.nestjs.com), our official platform for deploying NestJS applications on AWS. Mau makes deployment straightforward and fast, requiring just a few simple steps:
+Build and run the optimized application:
 
 ```bash
-$ npm install -g @nestjs/mau
-$ mau deploy
+# Build the application
+yarn build
+
+# Start in production mode
+yarn start:prod
 ```
 
-With Mau, you can deploy your application in just a few clicks, allowing you to focus on building features rather than managing infrastructure.
+## 🗃️ Database Migrations
 
-## Resources
+This project uses **TypeORM** for seamless database schema management.
 
-Check out a few resources that may come in handy when working with NestJS:
+### Creating Migrations
 
-- Visit the [NestJS Documentation](https://docs.nestjs.com) to learn more about the framework.
-- For questions and support, please visit our [Discord channel](https://discord.gg/G7Qnnhy).
-- To dive deeper and get more hands-on experience, check out our official video [courses](https://courses.nestjs.com/).
-- Deploy your application to AWS with the help of [NestJS Mau](https://mau.nestjs.com) in just a few clicks.
-- Visualize your application graph and interact with the NestJS application in real-time using [NestJS Devtools](https://devtools.nestjs.com).
-- Need help with your project (part-time to full-time)? Check out our official [enterprise support](https://enterprise.nestjs.com).
-- To stay in the loop and get updates, follow us on [X](https://x.com/nestframework) and [LinkedIn](https://linkedin.com/company/nestjs).
-- Looking for a job, or have a job to offer? Check out our official [Jobs board](https://jobs.nestjs.com).
+**Generate empty migration file:**
 
-## Support
+**Auto-generate migration from entity changes:**
 
-Nest is an MIT-licensed open source project. It can grow thanks to the sponsors and support by the amazing backers. If you'd like to join them, please [read more here](https://docs.nestjs.com/support).
+```bash
+yarn migration:generate --name=MigrationName
+```
 
-## Stay in touch
+> This compares your entities with the current database schema and creates the necessary changes.
 
-- Author - [Kamil Myśliwiec](https://twitter.com/kammysliwiec)
-- Website - [https://nestjs.com](https://nestjs.com/)
-- Twitter - [@nestframework](https://twitter.com/nestframework)
+### Running Migrations
 
-## License
+**Execute all pending migrations:**
 
-Nest is [MIT licensed](https://github.com/nestjs/nest/blob/master/LICENSE).
+```bash
+yarn migration:run
+```
+
+**Rollback the last migration:**
+
+```bash
+yarn migration:revert
+```
+
+**seed data**
+
+```bashyarn seed
+yarn migration:seed
+``` 
+
+> ⚠️ **Warning**: Always backup your database before running migrations in production!
+
+## 🧪 Testing
+
+Comprehensive testing suite powered by Jest:
+
+```bash
+# Run all tests
+yarn test
+
+# Run tests with file watching
+yarn test:watch
+
+# Generate coverage report
+yarn test:cov
+
+# Run end-to-end tests
+yarn test:e2e
+```
+
+> 📊 **Coverage reports** are generated in the `coverage/` directory
+
+## Scripts
+
+This project provides several convenient scripts:
+
+| Command            | Description                                                                    |
+|--------------------|--------------------------------------------------------------------------------|
+| `yarn build`       | Compiles TypeScript code into JavaScript.                                      |
+| `yarn format`      | Formats the source code with Prettier.                                         |
+| `yarn start:dev`   | Runs the application in development mode with file watching.                   |
+| `yarn start:prod`  | Runs the compiled application in production mode.                              |
+| `yarn migration:*` | Commands for creating, generating, running, and reverting database migrations. |
+| `yarn lint`        | Lints the source code and automatically fixes issues.                          |
+| `yarn test:*`      | Commands for running various types of tests.                                   |
+
+## 🔧 Key Dependencies
+
+### Core Framework
+
+- **NestJS** (`@nestjs/common`, `@nestjs/core`, `@nestjs/platform-express`) - Progressive Node.js framework
+- **TypeScript** - Strongly typed JavaScript
+
+### Database & ORM
+
+- **TypeORM** (`@nestjs/typeorm`, `typeorm`) - Object-Relational Mapping for TypeScript
+- **MySQL** - Relational database system
+
+### Authentication & Security
+
+- **JWT** (`@nestjs/jwt`, `passport-jwt`) - JSON Web Token implementation
+- **bcrypt** - Password hashing library
+- **Passport** - Authentication middleware
+
+### Validation & Transformation
+
+- **class-validator** - Decorator-based validation
+- **class-transformer** - Object transformation utilities
+
+### Development Tools
+
+- **Jest** - Testing framework
+- **Prettier** - Code formatting
+- **ESLint** - Code linting
+
+---
+---
+
+⭐ **Star this repository if you found it helpful!**

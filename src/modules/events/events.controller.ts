@@ -1,7 +1,6 @@
-import { Controller, Get, Post, Body, Patch, Param, Delete, UseGuards, Req, ParseIntPipe, Put, UseInterceptors, UploadedFiles } from '@nestjs/common';
+import { Controller, Get, Param, Query, Post, Body, Patch, Delete, UseGuards, Req, ParseIntPipe, Put, UseInterceptors, UploadedFiles } from '@nestjs/common';
 import { EventsService } from './events.service';
 import { CreateEventDto } from './dto/create-event.dto';
-import { UpdateEventDto } from './dto/update-event.dto';
 import { JwtAccessGuard } from '../auth/guards/jwt-access.guard';
 import { CreateSettingDto } from './dto/create-setting.dto';
 import { CreatePaymentEventDto } from './dto/create-payment.dto';
@@ -9,6 +8,7 @@ import { FileFieldsInterceptor } from '@nestjs/platform-express';
 import { CloudinaryService } from 'src/common/cloudinary/cloudinary.service';
 import { FileUploadService } from 'src/common/services/file-upload.service';
 import { RedisService } from 'src/common/redis/redis.service';
+import { UpdateEventDto } from './dto/update-event.dto';
 
 @Controller('events')
 export class EventsController {
@@ -17,6 +17,38 @@ export class EventsController {
     private readonly fileUploadService: FileUploadService,
     private readonly redisService: RedisService,
   ) {}
+
+  //danh sách event theo danh mục
+  @Get('discovery/categories')
+  getEvents() {
+    const fakeIp = '113.22.17.0';
+    return this.eventsService.getEvents(fakeIp);
+  }
+
+  @Get('/')
+  getAll() {
+    return this.eventsService.findAll();
+  }
+
+  @Get('/draft')
+  getDraftEvents() {
+    return this.eventsService.getDraftEvents();
+  }
+
+  @Get('/pending')
+  getPendingEvents() {
+    return this.eventsService.getPendingEvents();
+  }
+  
+  @Get('/upcoming')
+  getUpcomingEvents() {
+    return this.eventsService.getUpcomingEvents();
+  }
+  
+  @Get('/past')
+  getPastEvents() {
+    return this.eventsService.getPastEvents();
+  }
 
   // @UseGuards(JwtAccessGuard)
   @Post()
@@ -28,19 +60,21 @@ export class EventsController {
     ]),
   )
   async create(
-    @Req() req: any, 
+    @Req() req: any,
     @Body() createEventDto: CreateEventDto,
-    @UploadedFiles() files: { 
-      thumbnail: Express.Multer.File[], 
+    @UploadedFiles() files: {
+      thumbnail: Express.Multer.File[],
       banner: Express.Multer.File[],
-      org_thumbnail: Express.Multer.File[] 
+      org_thumbnail: Express.Multer.File[]
     },
   ) {
-    const uploadedFiles = await this.fileUploadService.uploadEventFiles(files);
     
+    const uploadedFiles = await this.fileUploadService.uploadEventFiles(files);
+
     Object.assign(createEventDto, uploadedFiles);
     return this.eventsService.createWithOwner(1, createEventDto);
   }
+
 
   @Patch(':id')
   @UseInterceptors(
@@ -60,8 +94,8 @@ export class EventsController {
     },
   ) {
     const uploadedFiles = files
-    ? await this.fileUploadService.uploadEventFiles(files)
-    : {};
+      ? await this.fileUploadService.uploadEventFiles(files)
+      : {};
     Object.assign(updateEventDto, uploadedFiles);
     return this.eventsService.update(id, updateEventDto);
   }
@@ -71,11 +105,45 @@ export class EventsController {
     return this.eventsService.publish(eventId);
   }
 
-  @Get()
-  findAll() {
-    return this.eventsService.findAll();
+  //event theo tháng , tuần
+  @Get('recommended-events')
+  getEventsByWeekOrByMonth(
+    @Query('at') at: string,
+    @Query('from') from: string,
+    @Query('to') to: string,
+  ) {
+    return this.eventsService.getEventsByWeekOrByMonth(at, from, to);
   }
 
+  //banner
+  @Get('discovery/banners')
+  getEventsBanner() {
+    return this.eventsService.getEventsBanner();
+  }
+
+  @Get('search')
+  searchEvents(
+    @Query("q") q?: string,
+    @Query("cate") cate?: string,
+    @Query('page') page = '1',
+    @Query('limit') limit = '20',
+  ) {
+
+    console.log('q',q);
+    
+
+    return this.eventsService.searchEvents( { q, cate, page: parseInt(page), limit: parseInt(limit) } );
+  }
+
+  @Get('detail/:id')
+  getEventDetail(@Param('id') id: string) {
+    return this.eventsService.getEventDetail(+id);
+  }
+
+  @Get('event-suggestions/:id')
+  getEventSuggestions(@Param('id') id: string) {
+    return this.eventsService.getEventSuggestions(+id);
+  }
   @Get(':id')
   findOne(@Param('id', ParseIntPipe) id: number) {
     return this.eventsService.findOne(id);
@@ -94,7 +162,7 @@ export class EventsController {
     return this.eventsService.createSetting(eventId, createSettingDto)
   }
 
-  @Put(':eventId/payment-info') 
+  @Put(':eventId/payment-info')
   createPaymentInfo(
     @Param('eventId', ParseIntPipe) eventId: number,
     @Body() createPaymentDto: CreatePaymentEventDto
@@ -108,11 +176,6 @@ export class EventsController {
     return this.eventsService.getPaymentInfo(eventId);
   }
 
-
-  @Get(':eventId/settings')
-  getSettings(@Param('eventId', ParseIntPipe) eventId: number) {
-    return this.eventsService.getSettings(eventId);
-  }
 
 
   // Test Redis

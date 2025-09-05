@@ -1,34 +1,58 @@
-import { Controller, Get, Post, Body, Patch, Param, Delete } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  ParseIntPipe,
+  Post,
+  UseGuards,
+} from '@nestjs/common';
 import { RolesService } from './roles.service';
+import { AddOrUpdatePermissionInRoleDto } from './dto/add-or-update-permission-in-role.dto';
+import { PermissionRoute } from '../../common/decorators/permission.decorator';
+import { PERMISSION_CODE } from '../../common/constants/permission.constant';
+import { PermissionsGuard } from '../../common/guards/permisson.guard';
+import { JwtAccessGuard } from '../auth/guards/jwt-access.guard';
 import { CreateRoleDto } from './dto/create-role.dto';
-import { UpdateRoleDto } from './dto/update-role.dto';
 
 @Controller('roles')
 export class RolesController {
   constructor(private readonly rolesService: RolesService) {}
 
-  @Post()
-  create(@Body() createRoleDto: CreateRoleDto) {
-    return this.rolesService.create(createRoleDto);
+  @Post(':id/permissions')
+  @UseGuards(JwtAccessGuard, PermissionsGuard)
+  @PermissionRoute(
+    PERMISSION_CODE.ADD_OR_UPDATE_PERMISSION_IN_ROLE,
+    'roles',
+    'post',
+    'ADD OR UPDATE PERMISSION IN ROLE',
+  )
+  addPermissions(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dataDto: AddOrUpdatePermissionInRoleDto,
+  ) {
+    return this.rolesService.addOrUpdatePermissions(id, dataDto);
   }
-
-  @Get()
-  findAll() {
-    return this.rolesService.findAll();
-  }
-
   @Get(':id')
-  findOne(@Param('id') id: string) {
-    return this.rolesService.findOne(+id);
+  @UseGuards(JwtAccessGuard, PermissionsGuard)
+  @PermissionRoute(
+    PERMISSION_CODE.DETAIL_ROLE,
+    'roles',
+    'get',
+    'Get detail role',
+  )
+  getRoleById(@Param('id', ParseIntPipe) id: number) {
+    return this.rolesService.detail(id);
   }
-
-  @Patch(':id')
-  update(@Param('id') id: string, @Body() updateRoleDto: UpdateRoleDto) {
-    return this.rolesService.update(+id, updateRoleDto);
-  }
-
-  @Delete(':id')
-  remove(@Param('id') id: string) {
-    return this.rolesService.remove(+id);
+  @Post()
+  @UseGuards(JwtAccessGuard, PermissionsGuard)
+  @PermissionRoute(
+    PERMISSION_CODE.CREATE_ROLE,
+    'roles',
+    'post',
+    'Create new role',
+  )
+  createRole(@Body() data: CreateRoleDto) {
+    return this.rolesService.createRole(data);
   }
 }

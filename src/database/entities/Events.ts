@@ -1,6 +1,5 @@
 import {
   Entity,
-  PrimaryGeneratedColumn,
   Column,
   ManyToOne,
   JoinColumn,
@@ -16,11 +15,10 @@ import { Payments } from './Payments';
 import { EventMemberships } from './EventMemberships';
 import { ApprovalStatus } from '../../common/enums/event.enum';
 import { VENUE_TYPE } from '../../common/enums/venue_type.enum';
+import { BaseEntity } from '../../common/base/base.entity';
 
 @Entity('events')
-export class Events {
-  @PrimaryGeneratedColumn()
-  id: number;
+export class Events extends BaseEntity {
 
   @Column({ length: 120 })
   name: string;
@@ -46,13 +44,6 @@ export class Events {
     default: ApprovalStatus.DRAFT,
   })
   status: ApprovalStatus;
-
-  @Column({ type: 'datetime', nullable: true })
-  start_time: Date;
-
-  @Column({ type: 'datetime', nullable: true })
-  end_time: Date;
-
   @Column({ length: 255, nullable: true })
   name_address: string;
 
@@ -90,12 +81,14 @@ export class Events {
   })
   venue_type: VENUE_TYPE;
 
+  @Column({ type: 'boolean', default: false })
+  is_special: boolean;
 
-  @Column({ type: 'timestamp', default: () => 'CURRENT_TIMESTAMP' })
-  created_at: Date;
+  @Column({ type: 'boolean', default: false })
+  is_trending: boolean;
 
-  @Column({ type: 'timestamp', default: () => 'CURRENT_TIMESTAMP' })
-  updated_at: Date;
+  @Column({ length: 250, nullable: true })
+  videoUrl: string;
 
   @ManyToOne(() => Categories, (category) => category.events)
   @JoinColumn({ name: 'category_id' })

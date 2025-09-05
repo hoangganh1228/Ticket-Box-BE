@@ -16,6 +16,11 @@ import { TransformInterceptor } from './common/interceptors/transform.intercepto
 import { CategoriesModule } from './modules/categories/categories.module';
 import { EventsModule } from './modules/events/events.module';
 import { RolesModule } from './modules/roles/roles.module';
+import { EventMembershipModule } from './modules/event-membership/event-membership.module';
+import { PermissionEventModule } from './modules/permission-event/permission-event.module';
+import { EventRoleModule } from './modules/event-role/event-role.module';
+import { EventRolePermissionModule } from './modules/event-role-permission/event-role-permission.module';
+import { PermissionsModule } from './modules/permissions/permissions.module';
 import { ShowsModule } from './modules/shows/shows.module';
 import { TicketsModule } from './modules/tickets/tickets.module';
 import cloudinaryConfig from './config/cloudinary.config';
@@ -24,6 +29,7 @@ import redisConfig from './config/redis.config';
 import { RedisModule } from './common/redis/redis.module';
 import { RabbitmqModule } from './common/rabbitmq/rabbitmq.module';
 import { BookingModule } from './modules/booking/booking.module';
+import { UserRolePermissionModule } from './modules/user-role-permission/user-role-permission.module';
 
 @Module({
   imports: [
@@ -38,12 +44,15 @@ import { BookingModule } from './modules/booking/booking.module';
     CategoriesModule,
     EventsModule,
     RolesModule,
+    EventMembershipModule,
+    PermissionEventModule,
+    EventRoleModule,
+    EventRolePermissionModule,
+    PermissionsModule,
     ShowsModule,
     TicketsModule,
     CloudinaryModule,
-    RedisModule,
-    RabbitmqModule,
-    BookingModule,
+    UserRolePermissionModule,
   ],
   controllers: [AppController],
   providers: [

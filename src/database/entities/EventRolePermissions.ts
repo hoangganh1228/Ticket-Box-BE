@@ -1,18 +1,15 @@
 import {
   Entity,
-  PrimaryGeneratedColumn,
   Column,
   ManyToOne,
   JoinColumn,
 } from 'typeorm';
-import { PermissionEvent } from './PermissionEvent';
+import { Permissions } from './Permissions';
 import { EventRoles } from './EventRoles';
+import { BaseEntity } from '../../common/base/base.entity';
 
 @Entity('event_role_permissions')
-export class EventRolePermissions {
-  @PrimaryGeneratedColumn()
-  id: number;
-
+export class EventRolePermissions extends BaseEntity {
   @Column()
   event_role_id: number;
 
@@ -22,11 +19,6 @@ export class EventRolePermissions {
   @ManyToOne(() => EventRoles, (user) => user.eventRolePermissions)
   @JoinColumn({ name: 'event_role_id' })
   eventRole: EventRoles;
-
-  @ManyToOne(
-    () => PermissionEvent,
-    (permission) => permission.eventRolePermissions,
-  )
   @JoinColumn({ name: 'permission_id' })
-  permission: PermissionEvent;
+  permission: Permissions;
 }

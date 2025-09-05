@@ -8,7 +8,10 @@ import { Users } from 'src/database/entities/Users';
 
 @Injectable()
 export class AuthService {
-  constructor(private usersService: UsersService, private jwt: JwtService) { }
+  constructor(
+    private usersService: UsersService,
+    private jwt: JwtService,
+  ) {}
 
   async validateUser(email: string, pass: string): Promise<Users> {
     const user = await this.usersService.findByEmail(email);
@@ -19,7 +22,10 @@ export class AuthService {
   }
 
   signTokens(user: Users) {
-    const payload: JwtPayload = { sub: user.id, email: user.email };
+    const payload: JwtPayload = {
+      sub: user.id,
+      email: user.email,
+    };
     const access_token = this.jwt.sign(payload, {
       secret: process.env.JWT_SECRET,
       expiresIn: process.env.JWT_ACCESS_EXPIRES || '15m',

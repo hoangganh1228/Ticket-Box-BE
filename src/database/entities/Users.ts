@@ -1,16 +1,22 @@
-import { Entity, PrimaryGeneratedColumn, Column, OneToMany } from 'typeorm';
-import { UserRoles } from './UserRoles';
+import {
+  Entity,
+  PrimaryGeneratedColumn,
+  Column,
+  OneToMany,
+  JoinColumn,
+  ManyToOne,
+} from 'typeorm';
 import { Orders } from './Orders';
 import { Payments } from './Payments';
 import { EventMemberships } from './EventMemberships';
 import { Events } from './Events';
 import { USER_GENDER } from '../../common/enums/user.enum';
+import { Exclude } from 'class-transformer';
+import { Roles } from './Roles';
+import { BaseEntity } from '../../common/base/base.entity';
 
 @Entity('users')
-export class Users {
-  @PrimaryGeneratedColumn()
-  id: number;
-
+export class Users extends BaseEntity {
   @Column({ length: 255, nullable: true })
   username: string;
 
@@ -24,10 +30,14 @@ export class Users {
   slug: string;
 
   @Column({ length: 255 })
+  @Exclude()
   password: string;
 
   @Column({ default: true })
   is_active: boolean;
+
+  @Column()
+  role_id: number;
 
   @Column({
     type: 'enum',
@@ -38,15 +48,6 @@ export class Users {
 
   @Column({ type: 'date', nullable: true })
   date_of_birth: Date;
-
-  @Column({ type: 'timestamp', default: () => 'CURRENT_TIMESTAMP' })
-  created_at: Date;
-
-  @Column({ type: 'timestamp', default: () => 'CURRENT_TIMESTAMP' })
-  updated_at: Date;
-
-  @OneToMany(() => UserRoles, (userRole) => userRole.user)
-  userRoles: UserRoles[];
 
   @OneToMany(() => Orders, (order) => order.user)
   orders: Orders[];

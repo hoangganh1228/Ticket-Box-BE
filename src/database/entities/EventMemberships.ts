@@ -1,18 +1,24 @@
-import { Entity, PrimaryColumn, Column, ManyToOne, JoinColumn } from 'typeorm';
+import {
+  Entity,
+  Column,
+  ManyToOne,
+  JoinColumn,
+} from 'typeorm';
 import { Users } from './Users';
 import { Events } from './Events';
 import { EventRoles } from './EventRoles';
+import { BaseEntity } from '../../common/base/base.entity';
 
 @Entity('event_memberships')
-export class EventMemberships {
-  @PrimaryColumn()
+export class EventMemberships extends BaseEntity {
+  @Column()
   user_id: number;
 
-  @PrimaryColumn()
+  @Column()
   event_id: number;
 
-  @PrimaryColumn()
-  role_id: number;
+  @Column()
+  event_role_id: number;
 
   @Column({ type: 'datetime', nullable: true })
   joined_at: Date;

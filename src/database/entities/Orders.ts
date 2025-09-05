@@ -1,6 +1,5 @@
 import {
   Entity,
-  PrimaryGeneratedColumn,
   Column,
   ManyToOne,
   JoinColumn,
@@ -13,11 +12,10 @@ import { Events } from './Events';
 import { ORDER_STATUS } from '../../common/enums/order_status.enum';
 import { Payments } from './Payments';
 import { OrderItems } from './OrderItems';
+import { BaseEntity } from '../../common/base/base.entity';
 
 @Entity('orders')
-export class Orders {
-  @PrimaryGeneratedColumn()
-  id: number;
+export class Orders extends BaseEntity {
 
   @Column({ length: 30, nullable: true })
   order_number: string;
@@ -66,12 +64,6 @@ export class Orders {
 
   @Column({ length: 255, nullable: true, unique: true })
   idempotency_key: string;
-
-  @CreateDateColumn()
-  created_at: Date;
-
-  @UpdateDateColumn()
-  updated_at: Date;
 
   @Column({ type: 'timestamp', nullable: true })
   expires_at: Date;

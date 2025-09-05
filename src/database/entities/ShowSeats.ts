@@ -1,6 +1,6 @@
 import { Entity, PrimaryGeneratedColumn, Column, ManyToOne, JoinColumn, CreateDateColumn, UpdateDateColumn } from 'typeorm';
 import { Shows } from './Shows';
-import { SEAT_STATUS } from 'src/common/enums/seat_status.enum';
+import { SEAT_STATUS } from '../../common/enums/seat_status.enum';
 import { Seats } from './Seats';
 
 @Entity('show_seats')

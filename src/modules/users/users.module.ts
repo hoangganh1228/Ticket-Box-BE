@@ -5,11 +5,12 @@ import { UsersService } from './users.service';
 import { UsersController } from './users.controller';
 import { UsersRepository } from './users.repository';
 import { Users } from 'src/database/entities/Users';
+import { RolesModule } from '../roles/roles.module';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([Users])],
-  providers: [UsersRepository, UsersService],
+  imports: [TypeOrmModule.forFeature([Users]), RolesModule],
   controllers: [UsersController],
-  exports: [UsersService],
+  providers: [UsersRepository, UsersService],
+  exports: [UsersService,UsersRepository],
 })
 export class UsersModule { }

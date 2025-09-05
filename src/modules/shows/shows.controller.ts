@@ -43,4 +43,11 @@ export class ShowsController {
   ) {
     return this.showsService.delete(eventId, id);
   }
+
+  @Get('/showings/:showId')
+  getTicketsByShow(
+    @Param('showId', ParseIntPipe) showId: number,
+  ) {
+    return this.showsService.getTicketsByShow(showId);
+  }
 }
