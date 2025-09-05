@@ -110,8 +110,8 @@ POST /events/:eventId/members/:userId/change-role
 - viết seed cho roles -> oke
 - viết api cho permission -> get all,
 - viết api gán permission vào role -> oke
-- viết guard kiểm tra permission trong route
-**-- phân quyền cho user trong sự kiện**
+- viết guard kiểm tra permission trong route -> oke
+  **-- phân quyền cho user trong sự kiện**
 - viết api CRUD cho bảng event_roles
 - viết api gán permission vào event_role
 - viết api gán event_role vào user trong sự kiện

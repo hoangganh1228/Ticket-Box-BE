@@ -12,8 +12,8 @@ import { AddOrUpdatePermissionInRoleDto } from './dto/add-or-update-permission-i
 import { PermissionRoute } from '../../common/decorators/permission.decorator';
 import { PERMISSION_CODE } from '../../common/constants/permission.constant';
 import { PermissionsGuard } from '../../common/guards/permisson.guard';
-import { JwtService } from '@nestjs/jwt';
 import { JwtAccessGuard } from '../auth/guards/jwt-access.guard';
+import { CreateRoleDto } from './dto/create-role.dto';
 
 @Controller('roles')
 export class RolesController {
@@ -34,7 +34,25 @@ export class RolesController {
     return this.rolesService.addOrUpdatePermissions(id, dataDto);
   }
   @Get(':id')
+  @UseGuards(JwtAccessGuard, PermissionsGuard)
+  @PermissionRoute(
+    PERMISSION_CODE.DETAIL_ROLE,
+    'roles',
+    'get',
+    'Get detail role',
+  )
   getRoleById(@Param('id', ParseIntPipe) id: number) {
     return this.rolesService.detail(id);
+  }
+  @Post()
+  @UseGuards(JwtAccessGuard, PermissionsGuard)
+  @PermissionRoute(
+    PERMISSION_CODE.CREATE_ROLE,
+    'roles',
+    'post',
+    'Create new role',
+  )
+  createRole(@Body() data: CreateRoleDto) {
+    return this.rolesService.createRole(data);
   }
 }

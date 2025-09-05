@@ -14,15 +14,18 @@ export class RoleRepo extends BaseRepository<Roles> {
   }
   async checkPermissionUser(
     userId: number,
-    permissionCode: string,
+    routerCode: string,
   ): Promise<boolean> {
     const result = await this.rolesRepository
       .createQueryBuilder('roles')
-      .innerJoin('roles.userRolePermissions', 'urp')
-      .innerJoin('urp.permission', 'permission')
-      .innerJoin('users', 'users', 'users.role_id = roles.id')
-      .where('users.id = :userId', { userId })
-      .andWhere('permission.code = :permissionCode', { permissionCode })
+      .innerJoin('users', 'U', 'U.role_id = roles.id')
+      .innerJoin('user_role_permissions', 'UP', 'U.role_id = UP.role_id')
+      .innerJoin('permissions', 'P', 'P.id = UP.permission_id')
+      .where('U.id = :userId', { userId: userId })
+      .andWhere('P.route_code = :routerCode', {
+        routerCode: routerCode,
+      })
+      .groupBy('P.id')
       .getOne();
     return !!result;
   }

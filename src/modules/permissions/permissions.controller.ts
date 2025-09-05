@@ -1,4 +1,13 @@
-import { Controller, Get, Query } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  ParseIntPipe,
+  Post,
+  Put,
+  Query,
+} from '@nestjs/common';
 import { PermissionsService } from './permissions.service';
 import { PermissionRoute } from '../../common/decorators/permission.decorator';
 import {
@@ -19,5 +28,18 @@ export class PermissionsController {
   )
   getGroupedRoutes(@Query() pagination: PaginationQueryDto) {
     return this.permissionsService.getGroupedRoutes(pagination);
+  }
+  @Put(':id')
+  @PermissionRoute(
+    PERMISSION_CODE.UPDATE_PERMISSION,
+    PERMISSION_PATH.PERMISSION,
+    'PUT',
+    'Update permissions',
+  )
+  updatePermissions(
+    @Param('id') id: number,
+    @Body() data: { display_name: string },
+  ) {
+    return this.permissionsService.updatePermissions(id, data);
   }
 }

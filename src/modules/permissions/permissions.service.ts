@@ -87,7 +87,13 @@ export class PermissionsService implements OnModuleInit {
         if (!acc[path]) {
           acc[path] = { path, permissions: [] };
         }
-        acc[path].permissions.push({ id, route_code, path, method, display_name });
+        acc[path].permissions.push({
+          id,
+          route_code,
+          path,
+          method,
+          display_name,
+        });
         return acc;
       },
       {},
@@ -103,5 +109,13 @@ export class PermissionsService implements OnModuleInit {
         totalPages: Math.ceil(total / limitNumber),
       },
     };
+  }
+  async updatePermissions(id: number, data: { display_name: string }) {
+    const permission = await this.permissionRepo.findOne({ where: { id } });
+    if (!permission) {
+      throw new Error('Permission not found');
+    }
+    permission.display_name = data.display_name;
+    return this.permissionRepo.save(permission);
   }
 }
