@@ -1,17 +1,15 @@
 import {
   Entity,
-  PrimaryGeneratedColumn,
   Column,
   ManyToOne,
   JoinColumn,
 } from 'typeorm';
 import { Users } from './Users';
 import { Events } from './Events';
+import { BaseEntity } from '../../common/base/base.entity';
 
 @Entity('orders')
-export class Orders {
-  @PrimaryGeneratedColumn()
-  id: number;
+export class Orders extends BaseEntity {
 
   @Column()
   user_id: number;
@@ -42,12 +40,6 @@ export class Orders {
 
   @Column({ length: 255, nullable: true })
   note: string;
-
-  @Column({ type: 'timestamp', default: () => 'CURRENT_TIMESTAMP' })
-  created_at: Date;
-
-  @Column({ type: 'timestamp', default: () => 'CURRENT_TIMESTAMP' })
-  updated_at: Date;
 
   @ManyToOne(() => Users, (user) => user.orders)
   @JoinColumn({ name: 'user_id' })

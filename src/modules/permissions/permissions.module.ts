@@ -10,5 +10,6 @@ import { PermissionRepo } from './permission.repo';
   imports: [TypeOrmModule.forFeature([Permissions]), DiscoveryModule],
   controllers: [PermissionsController],
   providers: [PermissionsService, Reflector, PermissionRepo],
+  exports: [PermissionRepo],
 })
 export class PermissionsModule {}

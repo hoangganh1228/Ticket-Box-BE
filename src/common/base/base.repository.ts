@@ -15,12 +15,16 @@ export class BaseRepository<T extends ObjectLiteral> {
   findAll(options?: FindManyOptions<T>): Promise<T[]> {
     return this.repository.find(options);
   }
+  findAndCount(options?: FindManyOptions<T>): Promise<[T[], number]> {
+    return this.repository.findAndCount(options);
+  }
 
   findOne(options: FindOneOptions<T>): Promise<T | null> {
     return this.repository.findOne(options);
   }
 
   create(data: DeepPartial<T>): Promise<T> {
+    console.log('data', data);
     const entity = this.repository.create(data);
     return this.repository.save(entity);
   }
@@ -36,6 +40,11 @@ export class BaseRepository<T extends ObjectLiteral> {
     await this.repository.delete(id);
     return undefined;
   }
+  async deleteMany(options): Promise<void> {
+    await this.repository.delete(options);
+    return undefined;
+  }
+
   async paginate(
     options: FindManyOptions<T>,
     pagination: { page?: number; limit?: number },

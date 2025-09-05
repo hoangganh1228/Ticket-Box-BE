@@ -314,12 +314,10 @@ export class EventRepository extends BaseRepository<Events> {
     };
   }
 
-  async searchEvents(
-    q: string,
-    page: number,
-    limit: number,
-    skip: number,
-  ): Promise<any> {
+  async searchEvents( params : { q?: string, cate?: string, page: number, limit: number, skip: number }  ): Promise<any> {
+
+    const { q, cate, page, limit, skip } = params;
+    
     const qb = await this.eventRepo
       .createQueryBuilder('event')
       .innerJoin('event.category', 'category')
@@ -360,12 +358,16 @@ export class EventRepository extends BaseRepository<Events> {
         'ticket.is_free AS isFree',
         'setting.link AS deeplink',
       ])
-      .where('LOWER(event.name) LIKE LOWER(:name)', { name: `%${q}%` })
       .skip(skip)
       .take(limit)
-      .getRawMany();
 
-    return qb;
+      if(q) {
+        qb.where('LOWER(event.name) LIKE LOWER(:name)', { name: `%${q}%` });
+      } else if(cate) {
+        qb.where('category.slug = :slug', { slug: cate });
+      }
+
+    return qb.getRawMany();
   }
 
   async getEventDetail(id: number): Promise<any> {

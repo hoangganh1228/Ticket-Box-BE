@@ -1,22 +1,22 @@
-import { Column, Entity, JoinColumn, ManyToOne, PrimaryColumn } from 'typeorm';
+import {
+  Column,
+  Entity,
+  JoinColumn,
+  ManyToOne,
+  PrimaryColumn,
+  PrimaryGeneratedColumn,
+} from 'typeorm';
 import { Roles } from './Roles';
 import { Permissions } from './Permissions';
+import { BaseEntity } from '../../common/base/base.entity';
 
 @Entity('user_role_permissions')
-export class UserRolePermissions {
-  @PrimaryColumn()
-  id: number;
+export class UserRolePermissions extends BaseEntity {
   @Column()
   permission_id: number;
 
   @Column()
   role_id: number;
-
-  @Column({ type: 'timestamp', default: () => 'CURRENT_TIMESTAMP' })
-  created_at: Date;
-
-  @Column({ type: 'timestamp', default: () => 'CURRENT_TIMESTAMP' })
-  updated_at: Date;
 
   @ManyToOne(() => Roles, (role) => role.userRolePermissions, {
     onDelete: 'CASCADE',

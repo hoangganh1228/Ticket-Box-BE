@@ -201,5 +201,9 @@ export class ShowsService {
       shows.map(show => this.findOneWithTickets(show.id))
     );
   }
+
+  async getTicketsByShow(showId : number) : Promise<any> {
+      return this.showsRepository.getTicketsByShow(showId);
+  }
 }
 
