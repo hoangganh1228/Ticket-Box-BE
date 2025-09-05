@@ -9,6 +9,7 @@ import {
 } from 'class-validator';
 import { Type } from 'class-transformer';
 import { ApprovalStatus } from '../../../common/enums/event.enum';
+import { VENUE_TYPE } from '../../../common/enums/venue_type.enum';
 
 export class CreateEventDto {
   @MaxLength(120)
@@ -27,9 +28,9 @@ export class CreateEventDto {
   @MaxLength(250)
   banner?: string;
 
-  @IsIn(['offline', 'online'])
+  @IsEnum(VENUE_TYPE)
   @IsOptional()
-  type?: 'offline' | 'online';
+  venue_type?: VENUE_TYPE;
 
   @IsEnum(ApprovalStatus)
   @IsOptional()

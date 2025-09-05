@@ -15,6 +15,7 @@ import { Orders } from './Orders';
 import { Payments } from './Payments';
 import { EventMemberships } from './EventMemberships';
 import { ApprovalStatus } from '../../common/enums/event.enum';
+import { VENUE_TYPE } from '../../common/enums/venue_type.enum';
 
 @Entity('events')
 export class Events {
@@ -81,6 +82,14 @@ export class Events {
 
   @Column({ length: 255, nullable: true })
   org_thumbnail: string;
+
+  @Column({ 
+    type: 'enum', 
+    enum: VENUE_TYPE, 
+    default: VENUE_TYPE.OUTDOOR 
+  })
+  venue_type: VENUE_TYPE;
+
 
   @Column({ type: 'timestamp', default: () => 'CURRENT_TIMESTAMP' })
   created_at: Date;

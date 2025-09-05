@@ -14,11 +14,18 @@ export class BookingItemDto {
   @Min(1)
   quantity: number;
 
+  @IsOptional()
+  @IsArray()
+  @IsNumber({}, { each: true })
+  selected_seat_ids?: number[];
+
   @IsNumber()
   unit_price: number;  
 
   @IsNumber()
   total_price: number; 
+
+
 
   @IsNumber()
   @Min(0)

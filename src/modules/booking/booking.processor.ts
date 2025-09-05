@@ -37,16 +37,12 @@ export class BookingProcessor implements OnModuleInit {
 
   async handle(message: BookingRequestMessage) {
     const idemKey = `booking:idem:${message.bookingId}`
-    const lockKey = `booking:lock:${message.bookingId}`;
 
     const idem = await this.redisService.get<any>(idemKey);
     if(idem?.status === 'DONE' || idem?.status === 'FAILED') {
       this.logger.log(`Idempotent skip ${message.bookingId} (${idem.status})`);
       return;
     }
-
-    const gotLock = await this.redisService.getClient().set(lockKey, message.userId, 'EX', 30, 'NX');
-    if (!gotLock) throw new TransientError('Lock not acquired');
 
     try {
       if(!idem) await this.redisService.set(idemKey, { status: 'PENDING' }, 300);
@@ -72,9 +68,7 @@ export class BookingProcessor implements OnModuleInit {
       const backoff = Math.min(30000, 2000 * Math.pow(2, retryCount - 1)); // 2s,4s,8s
       this.logger.warn(`Retry ${retryCount}/${this.MAX_RETRIES} in ${backoff}ms: ${err.message}`);
       await this.rabbitmqService.requeueWithDelay({ ...message, retryCount }, backoff);
-    } finally {
-      await this.redisService.getClient().del(lockKey);
-    }
+    } 
   }
 
   async processBooking(message: BookingRequestMessage) {
@@ -153,8 +147,6 @@ export class BookingProcessor implements OnModuleInit {
         throw new TransientError(error.message);
       }
       
-      // ✅ Business error → không cần gửi vào DLQ ở đây
-      // Vì đã có logic xử lý ở handle() method
       throw new BusinessError(error.message);
     } finally {
       await qr.release();
