@@ -9,7 +9,9 @@ import { RedisModule } from 'src/common/redis/redis.module';
 import { RabbitmqModule } from 'src/common/rabbitmq/rabbitmq.module';
 import { BookingController } from './booking.controller';
 import { Payments } from 'src/database/entities/Payments';
-import { PaymentProcessor } from './payment.processor';
+// import { PaymentProcessor } from './payment.processor';
+import { ShowsRepository } from '../shows/shows.repository';
+import { ShowsModule } from '../shows/shows.module';
 import { BookingProcessor } from './booking.processor';
 
 @Module({
@@ -17,9 +19,10 @@ import { BookingProcessor } from './booking.processor';
     TypeOrmModule.forFeature([Orders, OrderItems, Tickets, Shows, Payments]),
     RedisModule,
     RabbitmqModule,
+    ShowsModule,
   ],
-  providers: [BookingService, BookingProcessor, PaymentProcessor],
+  providers: [ShowsRepository, BookingService, BookingProcessor],
   controllers: [BookingController],
-  exports: [BookingService, PaymentProcessor],
+  exports: [BookingService],
 })
 export class BookingModule {}

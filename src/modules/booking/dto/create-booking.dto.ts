@@ -25,8 +25,6 @@ export class BookingItemDto {
   @IsNumber()
   total_price: number; 
 
-
-
   @IsNumber()
   @Min(0)
   discount_amount: number; 

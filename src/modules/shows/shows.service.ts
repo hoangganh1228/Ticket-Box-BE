@@ -116,10 +116,7 @@ export class ShowsService {
   }
 
   async findOneWithTickets(id: number): Promise<Shows | null> {
-    return this.showsRepository.findOne({
-      where: { id },
-      relations: ['tickets'],
-    });
+    return this.showsRepository.findOneById(id);
   }
 
   async delete(eventId: number, showId: number): Promise<void> {
@@ -169,25 +166,17 @@ export class ShowsService {
     await this.ticketRepository.delete(ticketId);
   }
 
-  // Method để lấy inventory của ticket
-  async getTicketInventory(ticketId: number) {
-    return this.redisService.getTicketInventory(ticketId);
-  }
 
-  // Method để reserve ticket
-  async reserveTicket(ticketId: number, userId: number, quantity: number): Promise<boolean> {
-    return this.redisService.reserveTicket(ticketId, quantity, userId);
-  }
 
   // Method để release ticket
-  async releaseTicket(ticketId: number, userId: number, quantity: number): Promise<void> {
-    return this.redisService.releaseTicket(ticketId, userId, quantity);
-  }
+  // async releaseTicket(ticketId: number, userId: number, quantity: number): Promise<void> {
+  //   return this.redisService.releaseTicket(ticketId, userId, quantity);
+  // }
 
-  // Method để confirm ticket
-  async confirmTicket(ticketId: number, userId: number, quantity: number): Promise<void> {
-    return this.redisService.confirmTicket(ticketId, userId, quantity);
-  }
+  // // Method để confirm ticket
+  // async confirmTicket(ticketId: number, userId: number, quantity: number): Promise<void> {
+  //   return this.redisService.confirmTicket(ticketId, userId, quantity);
+  // }
 
   async getTicketsByShow(showId : number) : Promise<any> {
       return this.showsRepository.getTicketsByShow(showId);

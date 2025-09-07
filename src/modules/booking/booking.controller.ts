@@ -10,40 +10,42 @@ export class BookingController {
   constructor(private readonly bookingService: BookingService) {}
 
   
+  @Get('booking/:showId')
+  async getBooking(@Param('showId', ParseIntPipe) showId: number) {
+    return this.bookingService.getInfoShow(showId);
+  }
+
   @Post('booking')
   async createBooking(@Req() req: any, @Body() dto: CreateBookingDto) {
-    const userId = req.user?.sub ?? 1; // Fallback for testing
+    const userId = req.user?.sub ?? 3; // Fallback for testing
     return this.bookingService.createBooking(userId, dto);
   }
 
-  @Post('orders/:orderId/cancel')
-  async cancelBooking(
-    @Req() req: any,
-    @Param('orderId', ParseIntPipe) orderId: number
-  ) {
-    const userId = req.user?.sub ?? 1;
-    return this.bookingService.cancelBooking(orderId, userId);
-  }
 
-  @Get('orders/:orderId')
-  async getOrderStatus(
-    @Req() req: any,
-    @Param('orderId', ParseIntPipe) orderId: number
-  ) {
-    const userId = req.user?.sub ?? 1;
-    return this.bookingService.getOrderStatus(orderId, userId);
-  }
+  // @Post('orders/:orderId/cancel')
+  // async cancelBooking(
+  //   @Req() req: any,
+  //   @Param('orderId', ParseIntPipe) orderId: number
+  // ) {
+  //   const userId = req.user?.sub ?? 1;
+  //   return this.bookingService.cancelBooking(orderId, userId);
+  // }
 
-  @Get('inventory/:ticketId')
-  async getTicketInventory(@Param('ticketId', ParseIntPipe) ticketId: number) {
-    return this.bookingService.getTicketInventory(ticketId);
-  }
+  // @Get('orders/:orderId')
+  // async getOrderStatus(
+  //   @Req() req: any,
+  //   @Param('orderId', ParseIntPipe) orderId: number
+  // ) {
+  //   const userId = req.user?.sub ?? 1;
+  //   return this.bookingService.getOrderStatus(orderId, userId);
+  // }
 
-  @Post('orders/:orderId/payment')
-  async processPayment(@Req() req: any, @Param('orderId', ParseIntPipe) orderId: number, @Body() dto: ProcessPaymentDto) {
-    const userId = req.user?.sub ?? 1;
-    return this.bookingService.processPayment(orderId, userId, dto.paymentMethod);
-  }
+
+  // @Post('orders/:orderNumber/payment')
+  // async processPayment(@Req() req: any, @Param('orderNumber', ParseIntPipe) orderNumber: number, @Body() dto: ProcessPaymentDto) {
+  //   const userId = req.user?.sub ?? 1;
+  //   return this.bookingService.processPayment(orderNumber, userId, dto.paymentMethod);
+  // }
 
 
 }

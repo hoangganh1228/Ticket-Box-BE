@@ -71,67 +71,212 @@ export class RedisService implements OnModuleInit {
     }
   }
 
-  // async getTicketInventory(ticketId: number): Promise<number> {
-  //   const key = `ticket:${ticketId}:available`;
-  //   const available = await this.redis.get(key);
-  //   return available ? parseInt(available) : 0;
-  // }
-
-  async setTicketInventory(ticketId: number, quantity: number): Promise<void> {
-    const key = `ticket:${ticketId}:available`;
-    await this.redis.set(key, quantity);
-  }
-
-  async reserveTicket(ticketId: number, quantity: number, userId: number, ttl: number = 300): Promise<boolean> {
-    const lockKey = `ticket:${ticketId}:lock:${userId}`;  // lock key temporary avoid race condition
-    const availableKey = `ticket:${ticketId}:available`;  // save quantity ticket can book
-    const reservedKey = `ticket:${ticketId}:reserved:${userId}`;  // save quantity ticket reserved by users
-
-    // Use Redis transaction for atomicity
-    const multi = this.redis.multi();
+  private readonly reserveTicketScript = `
+    local ticketId = ARGV[1]
+    local userId = ARGV[2]
+    local quantity = tonumber(ARGV[3])
+    local lockDuration = tonumber(ARGV[4]) or 300
     
-    multi.decrby(availableKey, quantity);
-    multi.setex(reservedKey, ttl, quantity.toString());
-    multi.setex(lockKey, ttl, userId.toString());
+    local availableKey = 'ticket:' .. ticketId .. ':available'
+    local reservedKey = 'ticket:' .. ticketId .. ':reserved:' .. userId
+    local lockKey = 'ticket:' .. ticketId .. ':lock:' .. userId
     
+    -- Check if user already has a reservation
+    local existingReservation = redis.call('GET', reservedKey)
+    if existingReservation then
+      return {'ALREADY_RESERVED', 'User already has a reservation for this ticket', 0, 0, 0}
+    end
+
+    -- Check if user has an active lock
+    local existingLock = redis.call('GET', lockKey)
+    if existingLock then
+      return {'LOCKED', 'User already has an active lock for this ticket', 0, 0, 0}
+    end
+
+    -- Get current available tickets
+    local available = tonumber(redis.call('GET', availableKey) or '0')
+
+    -- Check if enough tickets are available
+    if available < quantity then
+      return {'OUT_OF_STOCK', 'Not enough tickets available', 0, available, 0}
+    end
+    
+    -- ✅ RESERVE TICKETS ATOMICALLY:
+    redis.call('DECRBY', availableKey, quantity)
+    redis.call('SET', reservedKey, quantity, 'EX', lockDuration)
+    redis.call('SET', lockKey, '1', 'EX', lockDuration)
+    
+    -- Get updated available count
+    local newAvailable = tonumber(redis.call('GET', availableKey) or '0')
+    
+    return {
+      'SUCCESS', 
+      'Tickets reserved successfully',
+      quantity,
+      newAvailable,
+      redis.call('TTL', reservedKey)
+    }
+  `
+
+  private readonly releaseTicketScript = `
+    local ticketId = ARGV[1]
+    local userId = ARGV[2]
+    local quantity = tonumber(ARGV[3])
+    
+    
+    local availableKey = 'ticket:' .. ticketId .. ':available'
+    local reservedKey = 'ticket:' .. ticketId .. ':reserved:' .. userId
+    local lockKey = 'ticket:' .. ticketId .. ':lock:' .. userId
+    
+    -- Check if reservation exists
+    local reserved = redis.call('GET', reservedKey)
+    if not reserved then
+      return {status = 'NOT_FOUND', message = 'No reservation found for this user'}
+    end
+    
+    local reservedQuantity = tonumber(reserved)
+    if reservedQuantity < quantity then
+      return {status = 'INSUFFICIENT_RESERVATION', message = 'User has less reservations than requested'}
+
+    -- Release tickets atomically
+    redis.call('INCRBY', availableKey, quantity)
+    
+    -- Update or remove reservation
+    if reservedQuantity == quantity then
+      redis.call('DEL', reservedKey)
+      redis.call('DEL', lockKey)
+    else
+      redis.call('DECRBY', reservedKey, quantity)
+    end
+    
+    local newAvailable = tonumber(redis.call('GET', availableKey) or '0')
+    
+    return {
+      status = 'SUCCESS',
+      message = 'Tickets released successfully',
+      released = quantity,
+      available = newAvailable
+    }
+  `
+
+  // private readonly confirmTicketScript = `
+  //   local ticketId = ARGV[1]
+  //   local userId = ARGV[2]
+  //   local quantity = tonumber(ARGV[3])
+    
+  //   local reservedKey = 'ticket:' .. ticketId .. ':reserved:' .. userId
+  //   local confirmedKey = 'ticket:' .. ticketId .. ':confirmed:' .. userId
+  //   local lockKey = 'ticket:' .. ticketId .. ':lock:' .. userId
+    
+  //   -- Check if reservation exists
+  //   local reserved = redis.call('GET', reservedKey)
+  //   if not reserved then
+  //     return {status = 'NOT_FOUND', message = 'No reservation found for this user'}
+  //   end
+    
+  //   local reservedQuantity = tonumber(reserved)
+  //   if reservedQuantity < quantity then
+  //     return {status = 'INSUFFICIENT', message = 'Cannot confirm more tickets than reserved', reserved = reservedQuantity, requested = quantity}
+  //   end
+    
+  //   -- Confirm tickets atomically
+  //   if reservedQuantity == quantity then
+  //     -- Move entire reservation to confirmed
+  //     redis.call('RENAME', reservedKey, confirmedKey)
+  //     redis.call('EXPIRE', confirmedKey, 86400) -- 24 hours
+  //     redis.call('DEL', lockKey)
+  //   else
+  //     -- Partial confirmation
+  //     redis.call('DECRBY', reservedKey, quantity)
+  //     local existingConfirmed = tonumber(redis.call('GET', confirmedKey) or '0')
+  //     redis.call('INCRBY', confirmedKey, quantity)
+  //     redis.call('EXPIRE', confirmedKey, 86400)
+  //   end
+    
+  //   return {
+  //     status = 'SUCCESS',
+  //     message = 'Tickets confirmed successfully',
+  //     confirmed = quantity
+  //   }
+  // `;
+  async reserveTickets(ticketId: number, userId: number, quantity: number, lockDuration: number = 300): Promise<{
+    status: 'SUCCESS' | 'OUT_OF_STOCK' | 'ALREADY_RESERVED' | 'LOCKED' | 'ERROR';
+    message: string;
+    reserved?: number;
+    available?: number;
+    expiresAt?: number;
+  }> {
     try {
-      const results = await multi.exec() as [Error | null, number][];;
       
-      if (results && results[0] && results[0][1] >= 0) {
-        return true; // Successfully reserved
+      const result = await this.redis.eval(
+        this.reserveTicketScript,
+        0,
+        ticketId.toString(),
+        userId.toString(),
+        quantity.toString(),
+        lockDuration.toString()
+      );
+      // Redis eval returns an array: [status, message, reserved, available, expiresAt]
+      if (Array.isArray(result) && result.length >= 2) {
+        const [status, message, reserved, available, expiresAt] = result;
+        const parsedResult = {
+          status: status as 'SUCCESS' | 'OUT_OF_STOCK' | 'ALREADY_RESERVED' | 'LOCKED' | 'ERROR',
+          message: message as string,
+          reserved: reserved ? parseInt(reserved.toString()) : undefined,
+          available: available ? parseInt(available.toString()) : undefined,
+          expiresAt: expiresAt ? parseInt(expiresAt.toString()) : undefined
+        };
+        
+        this.logger.log(`🎫 Reservation attempt for ticket ${ticketId}, user ${userId}, quantity ${quantity}: ${parsedResult.status}`);
+        return parsedResult;
       }
-      
-      return false; // Failed to reserve
+
+      // Fallback for unexpected format
+      this.logger.error(`❌ Unexpected Redis result format:`, result);
+      return {
+        status: 'ERROR',
+        message: 'Unexpected result format from Redis'
+      };
     } catch (error) {
-      console.error('Reserve tickets error:', error);
-      return false;
+      this.logger.error(`❌ Error reserving tickets:`, error);
+      return {
+        status: 'ERROR',
+        message: 'Internal error during reservation'
+      };
     }
   }
 
-  async releaseTicket(ticketId: number, userId: number, quantity: number): Promise<void> {
-    const lockKey = `ticket:${ticketId}:lock:${userId}`;
-    const availableKey = `ticket:${ticketId}:available`;
-    const reservedKey = `ticket:${ticketId}:reserved:${userId}`;
-
-    const multi = this.redis.multi();
-    multi.incrby(availableKey, quantity);
-    multi.del(reservedKey);
-    multi.del(lockKey);
-
+  async releaseReservedTickets(ticketId: number, userId: number, quantity: number): Promise<{
+    status: 'SUCCESS' | 'NOT_FOUND' | 'INSUFFICIENT' | 'ERROR';
+    message: string;
+    released?: number;
+    available?: number;
+  }> {
     try {
-      await multi.exec();
+      const result = await this.redis.eval(
+        this.releaseTicketScript,
+        0,
+        ticketId.toString(),
+        userId.toString(),
+        quantity.toString()
+      ) as {
+        status: 'SUCCESS' | 'NOT_FOUND' | 'INSUFFICIENT' | 'ERROR';
+        message: string;
+        released?: number;
+        available?: number;
+      };
+
+      this.logger.log(`🔄 Release attempt for ticket ${ticketId}, user ${userId}, quantity ${quantity}: ${result.status}`);
+      return result;
     } catch (error) {
-      console.error('Release tickets error:', error);
+      this.logger.error(`❌ Error releasing tickets:`, error);
+      return {
+        status: 'ERROR',
+        message: 'Internal error during release'
+      };
     }
   }
 
-  async confirmTicket(ticketId: number, userId: number, quantity: number): Promise<void> {
-    const reservedKey = `ticket:${ticketId}:reserved:${userId}`;
-    const confirmedKey = `ticket:${ticketId}:confirmed:${userId}`;
-    
-    await this.redis.rename(reservedKey, confirmedKey);
-    await this.redis.expire(confirmedKey, 86400);
-  }
   
   async getEvent(eventId: number) {
     return this.get(`event:${eventId}`);
@@ -157,58 +302,63 @@ export class RedisService implements OnModuleInit {
     return this.del(`shows:${eventId}`);
   }
 
-  async setReservedTicket(ticketId: number, userId: number, quantity: number, ttlSeconds: number): Promise<void> {
-    const reservedKey = `ticket:${ticketId}:reserved:${userId}`;
-    const lockKey = `ticket:${ticketId}:lock:${userId}`;
+  // Thêm methods cache cho show
+  async getShow(showId: number) {
+    return this.get(`show:${showId}`);
+  }
 
-    await this.redis.setex(reservedKey, ttlSeconds, quantity.toString());
-    await this.redis.setex(lockKey, ttlSeconds, userId.toString());
+  async setShow(showId: number, showData: any, ttl?: number) {
+    return this.set(`show:${showId}`, showData, ttl);
+  }
+
+  async delShow(showId: number) {
+    return this.del(`show:${showId}`);
+  }
+
+  // async confirmReservedTickets(ticketId: number, userId: number, quantity: number): Promise<{
+  //   status: 'SUCCESS' | 'NOT_FOUND' | 'INSUFFICIENT' | 'ERROR';
+  //   message: string;
+  //   confirmed?: number;
+  // }> {
+  //   try {
+  //     const result = await this.redis.eval(
+  //       this.confirmTicketScript,
+  //       0,
+  //       ticketId.toString(),
+  //       userId.toString(),
+  //       quantity.toString()
+  //     ) as {
+  //       status: 'SUCCESS' | 'NOT_FOUND' | 'INSUFFICIENT' | 'ERROR';
+  //       message: string;
+  //       confirmed?: number;
+  //     };
+
+  //     this.logger.log(`✅ Confirmation attempt for ticket ${ticketId}, user ${userId}, quantity ${quantity}: ${result.status}`);
+  //     return result;
+  //   } catch (error) {
+  //     this.logger.error(`❌ Error confirming tickets:`, error);
+  //     return {
+  //       status: 'ERROR',
+  //       message: 'Internal error during confirmation'
+  //     };
+  //   }
+  // }
+
+  // async confirmReservedTicket(ticketId: number, userId: number): Promise<boolean> {
+  //   const reservedKey = `ticket:${ticketId}:reserved:${userId}`;
+  //   const confirmedKey = `ticket:${ticketId}:confirmed:${userId}`;
     
-    this.logger.log(`🔒 Reserved ${quantity} tickets for user ${userId}, ticket ${ticketId}`);
-  }   
+  //   try {
+  //     await this.redis.rename(reservedKey, confirmedKey);
+  //     await this.redis.expire(confirmedKey, 86400);
 
-  async getReservedTicket(ticketId: number): Promise<number> {
-    const reservedKeys = `ticket:${ticketId}:reserved:*`;
-    let totalReserved = 0;
-    for(const key of reservedKeys) {
-      const value = await this.redis.get(key)
-      if (value) {
-        totalReserved += parseInt(value)
-      }
-    }
-    return totalReserved;
-  }
-
-  async releaseReservedTicket(ticketId: number, userId: number): Promise<boolean> {
-    const reservedKey = `ticket:${ticketId}:reserved:${userId}`;
-    const lockKey = `ticket:${ticketId}:lock:${userId}`;
-
-    try {
-      await this.redis.del(reservedKey);
-      await this.redis.del(lockKey);
-      this.logger.log(`🔓 Released reserved tickets for user ${userId}, ticket ${ticketId}`);
-      return true;
-    } catch (error) {
-      this.logger.error('Release reserved tickets error:', error);
-      return false;
-    }
-  }
-
-  async confirmReservedTicket(ticketId: number, userId: number): Promise<boolean> {
-    const reservedKey = `ticket:${ticketId}:reserved:${userId}`;
-    const confirmedKey = `ticket:${ticketId}:confirmed:${userId}`;
-    
-    try {
-      await this.redis.rename(reservedKey, confirmedKey);
-      await this.redis.expire(confirmedKey, 86400);
-
-      this.logger.log(`✅ Confirmed reserved tickets for user ${userId}, ticket ${ticketId}`);
-      return true;
-    } catch (error) {
-      this.logger.error(`Failed to confirm reserved tickets:`, error);
-      return false;
-    }
-  }
+  //     this.logger.log(`✅ Confirmed reserved tickets for user ${userId}, ticket ${ticketId}`);
+  //     return true;
+  //   } catch (error) {
+  //     this.logger.error(`Failed to confirm reserved tickets:`, error);
+  //     return false;
+  //   }
+  // }
 
   async getTicketTracking(ticketId: number): Promise<{
     reserved: number;
@@ -263,57 +413,25 @@ export class RedisService implements OnModuleInit {
     }
   }
 
-
-  async initializeTicketInventory(ticketId: number, totalQuantity: number): Promise<void> {
-    const key = `ticket:${ticketId}:available`
-    await this.redis.set(key, totalQuantity)
-    this.logger.log(`🎫 Initialized inventory for ticket ${ticketId}: ${totalQuantity}`);
+  async ping() {
+    return this.redis.ping();
   }
 
-  async getTicketInventory(ticketId: number): Promise<{
-    available: number;
-    reserved: number;
-    confirmed: number;
-  }> {
-    const available = await this.redis.get(`ticket:${ticketId}:available`)
-    const reservedKeys = await this.redis.keys(`ticket:${ticketId}:reserved:*`)
-    const confirmedKeys = await this.redis.keys(`ticket:${ticketId}:confirmed:*`)
-    
-    let reservedTotal = 0; 
-    for (const key of reservedKeys) {
-      const value = await this.redis.get(key)
-      if (value) {
-        reservedTotal += parseInt(value)
-      }
-    }
-
-    let confirmedTotal = 0;
-    for (const key of confirmedKeys) {
-      const value = await this.redis.get(key)
-      if (value) {
-        confirmedTotal += parseInt(value)
-      }
-    }
-
-    return {
-      available: available ? parseInt(available) : 0,
-      reserved: reservedTotal,
-      confirmed: confirmedTotal,
-    }
+  /**
+   * Initialize ticket inventory in Redis
+   */
+  async initializeTicketInventory(ticketId: number, totalTickets: number): Promise<void> {
+    const availableKey = `ticket:${ticketId}:available`;
+    await this.redis.set(availableKey, totalTickets);
+    this.logger.log(`🎫 Initialized inventory for ticket ${ticketId}: ${totalTickets} tickets`);
   }
 
-  // Health check
-  async ping(): Promise<string> {
-    try {
-      return await this.redis.ping();
-    } catch (error) {
-      console.error('Redis ping error:', error);
-      return 'ERROR';
-    }
-  }
-
-  // Get Redis client for advanced operations
-  getClient(): Redis {
-    return this.redis;
+  /**
+   * Get ticket availability
+   */
+  async getTicketAvailability(ticketId: number): Promise<number> {
+    const availableKey = `ticket:${ticketId}:available`;
+    const available = await this.redis.get(availableKey);
+    return available ? parseInt(available) : 0;
   }
 }

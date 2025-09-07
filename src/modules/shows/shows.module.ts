@@ -21,6 +21,6 @@ import { Tickets } from 'src/database/entities/Tickets';
   ],
   controllers: [ShowsController],
   providers: [ShowsService, ShowsRepository, TicketsRepository],
-  exports: [ShowsService]
+  exports: [ShowsService, ShowsRepository]
 })
 export class ShowsModule {}

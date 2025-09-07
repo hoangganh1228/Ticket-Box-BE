@@ -16,17 +16,6 @@ export interface BookingMessage {
   expiresAt: string;
 }
 
-export interface PaymentResult {
-  orderId: number;
-  userId: number;
-  success: boolean;
-  transactionId?: string;
-  amount: number;
-  method: PAYMENT_METHOD;
-  status: PAYMENT_STATUS;
-  message: string;
-  timestamp: string;
-}
 
 export interface BookingRequestMessage {
   bookingId: string;
@@ -42,20 +31,15 @@ export class RabbitmqService implements OnModuleInit, OnModuleDestroy {
   private connection: ChannelModel | null = null;
   private channel: Channel | null = null;
 
-  private readonly url: string;
-  private readonly exchangePayment: string = 'payment.exchange';
-  private readonly queuePayment: string = 'payment.queue';
-  private readonly deadLetterExchangePayment: string = 'payment.dead_letter_exchange';
-  private readonly deadLetterQueuePayment: string = 'payment.dead_letter_queue';
-  private readonly routingKeyPayment: string = 'payment.process';
-  private readonly prefetch: number;
-  private readonly consumerCount: number;
+
   
   // Booking queue
   private readonly bookingQueue = 'booking.queue';
   private readonly bookingRetryQueue = 'booking.queue.retry';
   private readonly bookingDeadLetterQueue = 'booking.queue.dlq';
-
+  private readonly url: string;
+  private readonly prefetch: number;
+  private readonly consumerCount: number;
 
   constructor(private readonly configService: ConfigService) {
     this.url = this.configService.get<string>('rabbitmq.url')!;
@@ -74,7 +58,7 @@ export class RabbitmqService implements OnModuleInit, OnModuleDestroy {
         await this.channel.close();
       }
       if (this.connection) {
-        await this.connection.close(); // close() nằm trên ChannelModel
+        await this.connection.close(); 
       }
     } catch (error) {
       this.logger.error('Error closing RabbitMQ connection', error as Error);
@@ -92,21 +76,6 @@ export class RabbitmqService implements OnModuleInit, OnModuleDestroy {
 
   private async setup() {
     if (!this.channel) throw new Error('Channel not initialized');
-
-    // Payment 
-    await this.channel.assertExchange(this.deadLetterExchangePayment, 'direct', { durable: true });
-    await this.channel.assertQueue(this.deadLetterQueuePayment, { durable: true });
-    await this.channel.bindQueue(this.deadLetterQueuePayment, this.deadLetterExchangePayment, 'dead_letter');
-
-    await this.channel.assertExchange(this.exchangePayment, 'direct', { durable: true });
-    await this.channel.assertQueue(this.queuePayment, {
-      durable: true,
-      deadLetterExchange: this.deadLetterExchangePayment,
-      deadLetterRoutingKey: 'dead_letter',
-      arguments: { 'x-message-ttl': 300000 },
-    });
-    await this.channel.bindQueue(this.queuePayment, this.exchangePayment, this.routingKeyPayment);
-
     // Booking main queue: nack -> vào booking DLQ (default exchange)
     await this.channel.assertQueue(this.bookingQueue, {
       durable: true,
@@ -116,7 +85,6 @@ export class RabbitmqService implements OnModuleInit, OnModuleDestroy {
       },
     });
 
-    // Booking retry queue: hết TTL -> quay lại booking main (default exchange)
     await this.channel.assertQueue(this.bookingRetryQueue, {
       durable: true,
       arguments: {
@@ -132,35 +100,14 @@ export class RabbitmqService implements OnModuleInit, OnModuleDestroy {
     this.logger.log(`🔧 RabbitMQ setup completed - Prefetch: ${this.prefetch}`);
   }
 
-  async publishPayment(message: BookingMessage, routingKey: string = this.routingKeyPayment): Promise<void> {
-    if (!this.channel) throw new Error('Channel not initialized');
-
-    const payload = Buffer.from(JSON.stringify(message));
-    const ok = this.channel.publish(
-      this.exchangePayment, 
-      routingKey, 
-      payload, 
-      { 
-        persistent: true,
-        expiration: 300000,
-      }
-    );
-
-    if (!ok) {
-      this.logger.warn('⚠️ Channel publish returned false (backpressure)');
-      throw new Error('Queue is full, please try again later');
-    }
-
-    this.logger.log(`📤 Published booking message for order ${message.orderId}`);
-  }
-
-  async consume(handler: (msg: BookingMessage) => Promise<void>): Promise<void> {
+ 
+  async consumeBooking(handler: (msg: BookingMessage) => Promise<void>): Promise<void> {
     if (!this.channel) throw new Error('Channel not initialized');
 
     // Start multiple consumers for better throughput
     for (let i = 0; i < this.consumerCount; i++) {
       await this.channel.consume(
-        this.queuePayment,
+        this.bookingQueue,
         async (raw) => {
           if (!raw) return;
 
@@ -203,12 +150,10 @@ export class RabbitmqService implements OnModuleInit, OnModuleDestroy {
     };
   
     // ✅ Chọn exchange và routing key dựa trên type
-    const exchange = type === 'payment' ? this.deadLetterExchangePayment : '';
-    const routingKey = type === 'payment' ? 'dead_letter' : this.bookingDeadLetterQueue;
   
     await this.channel.publish(
-      exchange,
-      routingKey,
+      '',
+      this.bookingDeadLetterQueue,
       Buffer.from(JSON.stringify(deadLetterMessage)),
       {
         persistent: true,
@@ -231,11 +176,11 @@ export class RabbitmqService implements OnModuleInit, OnModuleDestroy {
   }> {
     if (!this.channel) throw new Error('Channel not initialized');
 
-    const queueInfo = await this.channel.checkQueue(this.queuePayment);
+    const queueInfo = await this.channel.checkQueue(this.bookingQueue);
     return {
       messageCount: queueInfo.messageCount,
       consumerCount: queueInfo.consumerCount,
-      queueName: this.queuePayment,
+      queueName: this.bookingQueue,
     }
   }
 
@@ -252,27 +197,6 @@ export class RabbitmqService implements OnModuleInit, OnModuleDestroy {
       expiration: String(delayMs), // backoff động
     });
     if (!ok) throw new Error('Retry queue backpressure');
-  }
-
-  async consumeBookingRequests(handler: (msg: BookingRequestMessage) => Promise<void>) {
-    if (!this.channel) throw new Error('Channel not initialized');
-    for (let i = 0; i < this.consumerCount; i++) {
-      await this.channel.consume(
-        this.bookingQueue,
-        async (raw) => {
-          if (!raw) return;
-          try {
-            const content = JSON.parse(raw.content.toString()) as BookingRequestMessage;
-            await handler(content);
-            this.channel!.ack(raw);
-          } catch {
-            this.channel!.nack(raw, false, false); // -> booking DLQ
-          }
-        },
-        { noAck: false }
-      );
-    }
-    this.logger.log(`📥 Started ${this.consumerCount} booking consumers`);
   }
 
   async getBookingQueueStats() {

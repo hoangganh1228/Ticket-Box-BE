@@ -1,4 +1,4 @@
-import { Injectable, BadRequestException, NotFoundException, Logger } from '@nestjs/common';
+import { Injectable, BadRequestException, NotFoundException, Logger, ConflictException, UnauthorizedException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
 import { Orders } from 'src/database/entities/Orders';
@@ -9,6 +9,9 @@ import { RabbitmqService, BookingMessage } from 'src/common/rabbitmq/rabbitmq.se
 import { ORDER_STATUS } from 'src/common/enums/order_status.enum';
 import { BookingItemDto, CreateBookingDto } from './dto/create-booking.dto';
 import * as crypto from 'crypto';
+import { ShowsRepository } from '../shows/shows.repository';
+import { PAYMENT_METHOD } from 'src/common/enums/payment.enum';
+
 @Injectable()
 export class BookingService {
   private readonly logger = new Logger(BookingService.name);
@@ -20,409 +23,303 @@ export class BookingService {
     private readonly orderItemsRepo: Repository<OrderItems>,
     @InjectRepository(Tickets)
     private readonly ticketsRepo: Repository<Tickets>,
+    private readonly showsRepo: ShowsRepository,
     private readonly redisService: RedisService,
     private readonly rabbitmqService: RabbitmqService,
     private readonly dataSource: DataSource,
   ) {}
 
+  async getInfoShow(showId: number) {
+    const cachedShow = await this.redisService.getShow(showId);
+    if (cachedShow) {
+      return cachedShow;
+    }
+    const show = await this.showsRepo.findOneById(showId);
+    if(show) {
+      await this.redisService.setShow(showId, show, 3600);
+    }
+    return show;
+  }
 
   async createBooking(userId: number, dto: CreateBookingDto) {
-    this.logger.log(`🎫 Queueing booking for user ${userId}, event ${dto.event_id}`);
-  
-    await this.validateBookingRequest(dto);
-  
-    const bookingId = crypto.randomUUID();
-    await this.redisService.set(`booking:idem:${bookingId}`, { status: 'PENDING' }, 300);
-  
-    await this.rabbitmqService.publishBookingRequest({
-      bookingId,
-      userId,
-      dto,
-      retryCount: 0,
-      eventId: dto.event_id,
-    });
-  
-    return {
-      status: 'QUEUED',
-      bookingId,
-      message: 'Your booking request is being processed. Please wait...',
-    };
-  }
-
-  async processPayment(orderId: number, userId: number, paymentMethod: string) {
-    this.logger.log(`🎫 Processing payment for order ${orderId} for user ${userId} with method ${paymentMethod}`);
-
-    const order = await this.ordersRepo.findOne({
-      where: { id: orderId, user_id: userId },
-      relations: ['orderItems', 'orderItems.ticket'],
-    });
-    
-    if(!order) {
-      throw new NotFoundException('Order not found');
-    }
-
-    if (order.status !== ORDER_STATUS.PENDING) {
-      throw new BadRequestException('Order is not in pending status');
-    }
-
-    if (new Date() > order.expires_at) {
-      // Tự động cancel order hết hạn
-      await this.cancelExpiredOrder(orderId, userId);
-      throw new BadRequestException('Order has expired');
-    }
-
-    await this.publishToPaymentQueue(order, order.orderItems, []);
-
-    this.logger.log(`💳 Payment initiated for order ${orderId}`);
-
-    return {
-      orderId: order.id,
-      status: 'PAYMENT_PROCESSING',
-      message: 'Payment is being processed. Please wait...',
-    };
-
-  }
-
-  private async cancelExpiredOrder(orderId: number, userId: number) {
-    const queryRunner = this.dataSource.createQueryRunner();
-    await queryRunner.connect();
-    await queryRunner.startTransaction();
+    this.logger.log(`🎫 Processing booking for user ${userId}, event ${dto.event_id}`);
 
     try {
-      const order = await queryRunner.manager.findOne(Orders, {
-        where: { id: orderId, user_id: userId },
-        relations: ['orderItems'],
-      });
-
-      if (order && order.status === ORDER_STATUS.PENDING) {
-        // Restore inventory
-        for (const item of order.orderItems) {
-          const ticket = await queryRunner.manager.findOne(Tickets, {
-            where: { id: item.ticket_id }
-          });
-          
-          if (ticket) {
-            await queryRunner.manager.update(Tickets, item.ticket_id, {
-              total_ticket: ticket.total_ticket + item.quantity
-            });
-          }
-        }
-  
-        // Update order status
-        await queryRunner.manager.update(Orders, orderId, { 
-          status: ORDER_STATUS.CANCELLED 
-        });
-  
-        // Release Redis reservations
-        for (const item of order.orderItems) {
-          await this.redisService.releaseReservedTicket(item.ticket_id, userId);
-        }
-  
-        await queryRunner.commitTransaction();
-        this.logger.log(`⏰ Order ${orderId} expired and cancelled`);
-      }
-    } catch (error) {
-      await queryRunner.rollbackTransaction();
-      throw error;
-    } finally {
-      await queryRunner.release();
-    }
-  }
-
-  async getOrderForPayment(orderId: number, userId: number) {
-    const order = await this.ordersRepo.findOne({
-      where: { id: orderId, user_id: userId },
-      relations: ['orderItems', 'orderItems.ticket', 'orderItems.show'],
-    });
-  
-    if (!order) {
-      throw new NotFoundException('Order not found');
-    }
-  
-    if (order.status !== ORDER_STATUS.PENDING) {
-      throw new BadRequestException('Order is not in pending status');
-    }
-  
-    // Kiểm tra hết hạn
-    const isExpired = new Date() > order.expires_at;
-    if (isExpired) {
-      await this.cancelExpiredOrder(orderId, userId);
-      throw new BadRequestException('Order has expired');
-    }
-  
-    return {
-      orderId: order.id,
-      orderNumber: order.order_number,
-      amount: order.final_amount,
-      expiresAt: order.expires_at,
-      timeRemaining: Math.max(0, Math.floor((order.expires_at.getTime() - Date.now()) / 1000)),
-      items: order.orderItems.map(item => ({
-        ticketName: item.ticket.name,
-        quantity: item.quantity,
-        unitPrice: item.unit_price,
-        totalPrice: item.total_price,
-        specialRequests: item.special_requests,
-      })),
-      customerInfo: {
-        phone: order.phone,
-        email: order.email,
-        address: order.address,
-      }
-    };
-  }
-  
-
-  private async validateBookingRequest(dto: CreateBookingDto) {
-    if (!dto.items?.length) {
-      throw new BadRequestException('No items specified');
-    }
-
-    if (dto.items.length > 10) {
-      throw new BadRequestException('Maximum 10 different ticket types per order');
-    }
-
-  }
-
-  private async getTicketsInfo(items: BookingItemDto[]) {
-    const ticketIds = items.map(item => item.ticket_id);
-    const tickets = await this.ticketsRepo.find({
-      where: ticketIds.map(id => ({ id })),
-      relations: ['show'],
-    });
-
-    if (tickets.length !== ticketIds.length) {
-      throw new NotFoundException('Some tickets not found');
-    }
-
-    // ✅ Validate giá từ FE vs BE (Security check)
-    for (const item of items) {
-      const ticket = tickets.find(t => t.id === item.ticket_id);
-      if (ticket) {
-        // Kiểm tra giá có hợp lý không
-        if (Math.abs(item.unit_price - Number(ticket.price)) > 10000) {
-          throw new BadRequestException(
-            `Price mismatch for ticket ${item.ticket_id}. Expected: ${ticket.price}, Got: ${item.unit_price}`
-          );
-        }
-      }
-    }
-
-    return tickets;
-  }
-
-  private async reserveInventory(
-    userId: number, 
-    items: BookingItemDto[]
-  ): Promise<Array<{ ticketId: number; quantity: number; success: boolean }>> {
-    
-    const queryRunner = this.dataSource.createQueryRunner();
-    await queryRunner.connect();
-    await queryRunner.startTransaction();
-
-    try {
-      const results: Array<{ ticketId: number; quantity: number; success: boolean }> = [];
-
-      for(const item of items) {
-        const ticket = await queryRunner.manager.findOne(Tickets, {
-          where: { id: item.ticket_id },
-          lock: { mode: 'pessimistic_write' },
-        });
-
-        if (!ticket) {
-          throw new NotFoundException(`Ticket ${item.ticket_id} not found`);
-        }
-
-        if (ticket.total_ticket < item.quantity) {
-          throw new BadRequestException(
-            `Insufficient stock for ticket ${item.ticket_id}. Available: ${ticket.total_ticket}, Requested: ${item.quantity}`
-          );
-        }
-
-        await queryRunner.manager.update(Tickets, item.ticket_id, {
-          total_ticket: ticket.total_ticket - item.quantity
-        });
-
-        await this.redisService.setReservedTicket(
-          item.ticket_id, 
-          userId, 
-          item.quantity, 
-          300 // 5 phút TTL
-        );
-        
-        results.push({
-          ticketId: item.ticket_id,
-          quantity: item.quantity,
-          success: true,
-        });
-        
-        // ✅ Sửa lỗi syntax
-        this.logger.log(`🎫 Reserved ${item.quantity} tickets ${item.ticket_id} for user ${userId}`);
-      }
+      // Step 1: Validate and check ticket availability using Lua script
+      const reservationResult = await this.reserveTicketsForBooking(userId, dto.items);
       
-      await queryRunner.commitTransaction();
-      return results;
-    } catch (error) {
-      await queryRunner.rollbackTransaction();
-
-      for(const item of items) {
-        await this.redisService.releaseReservedTicket(item.ticket_id, userId);
-      }
-      throw error;
-    } finally {
-      await queryRunner.release();
-    }
-  }
-
-  async getTicketInventory(ticketId: number) {
-    const ticket = await this.ticketsRepo.findOne({ 
-      where: { id: ticketId },
-      select: ['id', 'total_ticket', 'name']
-    });
-
-    if (!ticket) {
-      throw new NotFoundException(`Ticket ${ticketId} not found`);
-    }
-
-    // ✅ Sửa tên method
-    const tracking = await this.redisService.getTicketTracking(ticketId);
-
-    return {
-      ticketId: ticket.id,
-      ticketName: ticket.name,
-      totalTicket: ticket.total_ticket,
-      available: ticket.total_ticket,
-      reserved: tracking.reserved,
-      confirmed: tracking.confirmed,
-      actualAvailable: Math.max(0, ticket.total_ticket - tracking.reserved)
-    }
-  }
-
-  async cancelBooking(orderId: number, userId: number) {
-    const order = await this.ordersRepo.findOne({
-      where: { id: orderId, user_id: userId },
-      relations: ['orderItems'],
-    });
-    
-    if (!order) {
-      throw new NotFoundException('Order not found');
-    }
-
-    if (order.status !== ORDER_STATUS.PENDING) {
-      throw new BadRequestException('Cannot cancel non-pending order');
-    }
-
-    const queryRunner = this.dataSource.createQueryRunner();
-    await queryRunner.connect();
-    await queryRunner.startTransaction();
-
-    try {
-      // ✅ Sửa logic restore inventory
-      for(const item of order.orderItems) {
-        const ticket = await queryRunner.manager.findOne(Tickets, {
-          where: { id: item.ticket_id }
-        });
-        
-        if (ticket) {
-          await queryRunner.manager.update(Tickets, item.ticket_id, {
-            total_ticket: ticket.total_ticket + item.quantity
-          });
+      if (reservationResult.status !== 'SUCCESS') {
+        // Throw appropriate exception based on error type
+        switch (reservationResult.status) {
+          case 'ALREADY_RESERVED':
+            throw new ConflictException(reservationResult.message);
+          case 'OUT_OF_STOCK':
+            throw new BadRequestException(reservationResult.message);
+          case 'LOCKED':
+            throw new ConflictException(reservationResult.message);
+          default:
+            throw new BadRequestException(reservationResult.message);
         }
       }
 
-      await queryRunner.manager.update(Orders, orderId, { 
-        status: ORDER_STATUS.CANCELLED 
+      // Step 2: Generate booking ID and create booking record
+      const bookingId = crypto.randomUUID();
+      const orderNumber = this.generateOrderNumber();
+
+      // Step 3: Create booking data for queue
+      const bookingData = {
+        bookingId,
+        orderNumber,
+        userId,
+        items: dto.items,
+        totalAmount: this.calculateTotalAmount(dto.items),
+        eventId: dto.event_id,
+        status: 'RESERVED',
+        reservedAt: new Date().toISOString(),
+        expiresAt: new Date(Date.now() + 5 * 60 * 1000).toISOString(), // 5 minutes
+      };
+
+      // Step 4: Store booking status in Redis
+      await this.redisService.set(`booking:${bookingId}`, bookingData, 300);
+
+      // Step 5: Publish to RabbitMQ for background processing
+      await this.rabbitmqService.publishBookingRequest({
+        bookingId,
+        userId,
+        dto: bookingData,
+        retryCount: 0,
+        eventId: dto.event_id,
       });
 
-      for(const item of order.orderItems) {
-        await this.redisService.releaseReservedTicket(item.ticket_id, userId);
-      }
+      this.logger.log(`✅ Booking ${bookingId} reserved and queued for processing`);
 
-      await queryRunner.commitTransaction();
-      this.logger.log(`❌ Order ${orderId} cancelled by user ${userId}`);
-      return { orderId, cancelled: true };
+      return {
+        status: 'RESERVED',
+        bookingId,
+        orderNumber,
+        message: 'Tickets reserved successfully. Processing your booking...',
+        expiresAt: bookingData.expiresAt
+      };
+
     } catch (error) {
-      await queryRunner.rollbackTransaction();
+      this.logger.error(`❌ Error creating booking:`, error);
+      
+      // Release any reserved tickets on error
+      await this.releaseReservedTickets(userId, dto.items);
+      
+      // Re-throw the error to let NestJS handle the HTTP status code
       throw error;
-    } finally {
-      await queryRunner.release();
     }
   }
 
-  private async createOrderTransaction(
-    userId: number,
-    dto: CreateBookingDto,
-    tickets: Tickets[],
-    reservedItems: Array<{ ticketId: number; quantity: number; success: boolean }>
-  ) {
-    const queryRunner = this.dataSource.createQueryRunner();
-    await queryRunner.connect();
-    await queryRunner.startTransaction();
-
-    try {
-      const order = await queryRunner.manager.save(Orders, {
-        order_number: this.generateOrderNumber(),
-        user_id: userId,
-        event_id: dto.event_id,
-        status: ORDER_STATUS.PENDING,
-        total_amount: dto.total_amount,        
-        discount_amount: dto.discount_amount,  
-        final_amount: dto.final_amount,      
-        expires_at: new Date(Date.now() + 5 * 60 * 1000), // 5 minutes
-        phone: dto.phone,
-        email: dto.email,
-        address: dto.address,
-        note: dto.note,
+  private async reserveTicketsForBooking(userId: number, items: BookingItemDto[]): Promise<{
+    status: 'SUCCESS' | 'OUT_OF_STOCK' | 'ALREADY_RESERVED' | 'LOCKED' | 'ERROR';
+    message: string;
+    reservations?: Array<{
+      ticketId: number;
+      quantity: number;
+      status: string;
+    }>;
+  }> {
+    const reservations = [] as Array<{
+      ticketId: number;
+      quantity: number;
+      status: string;
+    }>;
+    for (const item of items) {
+      // Check if ticket exists and get current availability
+      const ticket = await this.ticketsRepo.findOne({ 
+        where: { id: item.ticket_id },
+        relations: ['show']
       });
 
-      for (const item of dto.items) {
+      if (!ticket) {
+        throw new NotFoundException(`Ticket with ID ${item.ticket_id} not found`);
+      }
+
+      // Initialize inventory if not exists
+      const inventoryExists = await this.redisService.exists(`ticket:${item.ticket_id}:available`);
+      if (!inventoryExists) {
+        // Key doesn't exist, safe to initialize from database
+        await this.redisService.initializeTicketInventory(item.ticket_id, ticket.total_ticket);
+      }
+
+      // Reserve tickets using Lua script
+      const reservationResult = await this.redisService.reserveTickets(
+        item.ticket_id,
+        userId,
+        item.quantity,
+        300 // 5 minutes lock
+      );
+
+      reservations.push({
+        ticketId: item.ticket_id,
+        quantity: item.quantity,
+        status: reservationResult.status
+      });
+
+      if (reservationResult.status !== 'SUCCESS') {
+        // Release previously reserved tickets
+        await this.releaseReservedTickets(userId, items.slice(0, items.indexOf(item)));
+        
+        return {
+          status: reservationResult.status,
+          message: `Failed to reserve ticket ${item.ticket_id}: ${reservationResult.message}`,
+          reservations
+        };
+      }
+    }
+
+    return {
+      status: 'SUCCESS',
+      message: 'All tickets reserved successfully',
+      reservations
+    };
+  }
+
+  private async releaseReservedTickets(userId: number, items: BookingItemDto[]): Promise<void> {
+    for (const item of items) {
+      try {
+        await this.redisService.releaseReservedTickets(
+          item.ticket_id,
+          userId,
+          item.quantity
+        );
+        this.logger.log(`🔄 Released ${item.quantity} tickets for user ${userId}, ticket ${item.ticket_id}`);
+      } catch (error) {
+        this.logger.error(`❌ Error releasing tickets:`, error);
+      }
+    }
+  }
+
+  private calculateTotalAmount(items: BookingItemDto[]): number {
+    return items.reduce((total, item) => {
+      return total + (item.unit_price * item.quantity);
+    }, 0);
+  }
+
+  async processBookingFromQueue(bookingData: any): Promise<void> {
+    const queryRunner = this.dataSource.createQueryRunner();
+    
+    try {
+      await queryRunner.connect();
+      await queryRunner.startTransaction();
+
+      this.logger.log(`🎫 Processing booking ${bookingData.bookingId} from queue`);
+
+      // Create order
+      const order = await queryRunner.manager.save(Orders, {
+        order_number: bookingData.orderNumber,
+        user_id: bookingData.userId,
+        total_amount: bookingData.totalAmount,
+        status: ORDER_STATUS.PENDING,
+        event_id: bookingData.eventId,
+        created_at: new Date(),
+        updated_at: new Date(),
+      });
+
+      // Create order items and confirm tickets
+      for (const item of bookingData.items) {
+        // Create order item
         await queryRunner.manager.save(OrderItems, {
           order_id: order.id,
           ticket_id: item.ticket_id,
-          show_id: item.show_id,              
+          show_id: item.show_id,
           quantity: item.quantity,
-          unit_price: item.unit_price,        
-          total_price: item.total_price,      
-          discount_amount: item.discount_amount, 
-          final_price: item.final_price,      
-          special_requests: item.special_requests, 
+          unit_price: item.unit_price,
+          total_price: item.unit_price * item.quantity,
+          created_at: new Date(),
+          updated_at: new Date(),
         });
+        
       }
 
+      // Update booking status
+      await this.redisService.set(`booking:${bookingData.bookingId}`, {
+        ...bookingData,
+        status: 'CONFIRMED',
+        orderId: order.id,
+        confirmedAt: new Date().toISOString()
+      }, 86400); // 24 hours
+
       await queryRunner.commitTransaction();
-      return order;
+      
+      this.logger.log(`✅ Booking ${bookingData.bookingId} processed successfully, Order ID: ${order.id}`);
 
     } catch (error) {
       await queryRunner.rollbackTransaction();
+      this.logger.error(`❌ Error processing booking ${bookingData.bookingId}:`, error);
+      
+      // Release reserved tickets on error
+      await this.releaseReservedTickets(bookingData.userId, bookingData.items);
+      
       throw error;
     } finally {
       await queryRunner.release();
     }
   }
 
-  private async publishToPaymentQueue(
-    order: Orders,
-    items: BookingItemDto[],
-    tickets: Tickets[]
-  ) {
-    const message: BookingMessage = {
-      orderId: order.id,
-      userId: order.user_id,
-      items: items.map(item => ({
-        ticketId: item.ticket_id,
-        showId: item.show_id,           
-        quantity: item.quantity,
-        unitPrice: item.unit_price,     
-        totalPrice: item.total_price,   
-        discountAmount: item.discount_amount, 
-        finalPrice: item.final_price,   
-        specialRequests: item.special_requests, 
-      })),
-      amount: Number(order.final_amount),
-      createdAt: new Date().toISOString(),
-      expiresAt: order.expires_at.toISOString(),
-    };
 
-    await this.rabbitmqService.publishPayment(message);
+  async getBookingStatus(bookingId: string): Promise<any> {
+    const booking = await this.redisService.get(`booking:${bookingId}`);
+    
+    if (!booking) {
+      throw new NotFoundException('Booking not found');
+    }
+
+    return booking;
+  }
+
+  async cancelBooking(bookingId: string, userId: number): Promise<{
+    status: 'SUCCESS' | 'NOT_FOUND' | 'ALREADY_CONFIRMED' | 'ERROR';
+    message: string;
+  }> {
+    try {
+      const booking = await this.redisService.get(`booking:${bookingId}`) as any;
+      
+      if (!booking) {
+        return {
+          status: 'NOT_FOUND',
+          message: 'Booking not found'
+        };
+      }
+
+      if (booking.userId !== userId) {
+        return {
+          status: 'ERROR',
+          message: 'Unauthorized to cancel this booking'
+        };
+      }
+
+      if (booking.status === 'CONFIRMED') {
+        return {
+          status: 'ALREADY_CONFIRMED',
+          message: 'Cannot cancel confirmed booking'
+        };
+      }
+
+      // Release reserved tickets
+      await this.releaseReservedTickets(userId, booking.items);
+
+      // Update booking status
+      await this.redisService.set(`booking:${bookingId}`, {
+        ...booking,
+        status: 'CANCELLED',
+        cancelledAt: new Date().toISOString()
+      }, 300);
+
+      return {
+        status: 'SUCCESS',
+        message: 'Booking cancelled successfully'
+      };
+
+    } catch (error) {
+      this.logger.error(`❌ Error cancelling booking:`, error);
+      return {
+        status: 'ERROR',
+        message: 'An error occurred while cancelling the booking'
+      };
+    }
   }
 
   private generateOrderNumber(): string {
@@ -431,28 +328,14 @@ export class BookingService {
     return `ORD${timestamp}${random.toString().padStart(3, '0')}`;
   }
 
-  async getOrderStatus(orderId: number, userId: number) {
-    const order = await this.ordersRepo.findOne({
-      where: { id: orderId, user_id: userId },
-      relations: ['orderItems', 'orderItems.ticket', 'orderItems.show'],
-    });
-
-    if (!order) {
-      throw new NotFoundException('Order not found');
-    }
-
-    return {
-      orderId: order.id,
-      orderNumber: order.order_number,
-      status: order.status,
-      amount: order.final_amount,
-      expiresAt: order.expires_at,
-      items: order.orderItems.map(item => ({
-        ticketName: item.ticket.name,
-        quantity: item.quantity,
-        unitPrice: item.unit_price,
-        totalPrice: item.total_price,
-      })),
-    };
-  }
+  // private paymentProcessing(orderNumber: number, userId: number, dto): Promise<void> {
+  //   try {
+  //     const order = await this.ordersRepo.findOne({
+  //       where: { order_number: orderNumber },
+  //     });
+      
+  //   } catch () {
+      
+  //   } 
+  // }
 }
