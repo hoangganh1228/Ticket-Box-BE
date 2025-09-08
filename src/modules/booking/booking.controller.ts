@@ -2,7 +2,7 @@ import { Body, Controller, Get, Param, ParseIntPipe, Post, Req, UseGuards } from
 import { JwtAccessGuard } from '../auth/guards/jwt-access.guard';
 import { BookingService } from './booking.service';
 import { CreateBookingDto } from './dto/create-booking.dto';
-import { ProcessPaymentDto } from './dto/payment.dto';
+import { ProcessPaymentDto } from '../orders/dto/payment.dto';
 
 @Controller('events/:eventId')
 // @UseGuards(JwtAccessGuard)
@@ -17,7 +17,7 @@ export class BookingController {
 
   @Post('booking')
   async createBooking(@Req() req: any, @Body() dto: CreateBookingDto) {
-    const userId = req.user?.sub ?? 3; // Fallback for testing
+    const userId = req.user?.sub ?? 1; // Fallback for testing
     return this.bookingService.createBooking(userId, dto);
   }
 
@@ -40,12 +40,15 @@ export class BookingController {
   //   return this.bookingService.getOrderStatus(orderId, userId);
   // }
 
+  // @Get('orders/:orderId')
+  // async getPayment(@Param('orderNumber', ParseIntPipe) orderNumber: number) {
+  //   return this.bookingService.getPayment(orderNumber);
+  // }
 
   // @Post('orders/:orderNumber/payment')
   // async processPayment(@Req() req: any, @Param('orderNumber', ParseIntPipe) orderNumber: number, @Body() dto: ProcessPaymentDto) {
   //   const userId = req.user?.sub ?? 1;
   //   return this.bookingService.processPayment(orderNumber, userId, dto.paymentMethod);
   // }
-
 
 }

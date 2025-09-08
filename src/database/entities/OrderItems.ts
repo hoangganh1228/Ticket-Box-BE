@@ -2,7 +2,6 @@ import { Entity, PrimaryGeneratedColumn, Column, ManyToOne, UpdateDateColumn, Cr
 import { Orders } from './Orders';
 import { Tickets } from './Tickets';
 import { Shows } from './Shows';
-import { SEAT_STATUS } from 'src/common/enums/seat_status.enum';
 
 @Entity('order_items')
 export class OrderItems {

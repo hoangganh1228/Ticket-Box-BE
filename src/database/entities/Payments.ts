@@ -18,7 +18,7 @@ export class Payments extends BaseEntity{
   @Column()
   user_id: number;
 
-  @Column({ nullable: true })
+  @Column()
   order_id: number;
 
   @Column({ type: 'decimal', precision: 12, scale: 2 })

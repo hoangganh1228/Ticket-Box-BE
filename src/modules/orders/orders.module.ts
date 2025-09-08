@@ -1,0 +1,17 @@
+import { Module } from '@nestjs/common';
+import { OrdersService } from './orders.service';
+import { OrdersController } from './orders.controller';
+import { OrdersRepository } from './orders.repository';
+import { TypeOrmModule } from '@nestjs/typeorm';
+import { Orders } from 'src/database/entities/Orders';
+import { PaymentsRepository } from './payments.repository';
+import { Payments } from 'src/database/entities/Payments';
+import { MockBankService } from './mock-bank.service';
+
+@Module({
+  imports: [TypeOrmModule.forFeature([Orders, Payments])],
+  providers: [OrdersRepository, PaymentsRepository, OrdersService, MockBankService],
+  controllers: [OrdersController],
+  exports: [OrdersService, MockBankService]
+})
+export class OrdersModule {}

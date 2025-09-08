@@ -10,7 +10,8 @@ import { ORDER_STATUS } from 'src/common/enums/order_status.enum';
 import { BookingItemDto, CreateBookingDto } from './dto/create-booking.dto';
 import * as crypto from 'crypto';
 import { ShowsRepository } from '../shows/shows.repository';
-import { PAYMENT_METHOD } from 'src/common/enums/payment.enum';
+import { PAYMENT_METHOD, PAYMENT_STATUS } from 'src/common/enums/payment.enum';
+import { Payments } from 'src/database/entities/Payments';
 
 @Injectable()
 export class BookingService {
@@ -80,18 +81,8 @@ export class BookingService {
       };
 
       // Step 4: Store booking status in Redis
-      await this.redisService.set(`booking:${bookingId}`, bookingData, 300);
+      await this.redisService.set(`order:${orderNumber}`, bookingData, 300);
 
-      // Step 5: Publish to RabbitMQ for background processing
-      await this.rabbitmqService.publishBookingRequest({
-        bookingId,
-        userId,
-        dto: bookingData,
-        retryCount: 0,
-        eventId: dto.event_id,
-      });
-
-      this.logger.log(`✅ Booking ${bookingId} reserved and queued for processing`);
 
       return {
         status: 'RESERVED',
@@ -104,10 +95,8 @@ export class BookingService {
     } catch (error) {
       this.logger.error(`❌ Error creating booking:`, error);
       
-      // Release any reserved tickets on error
       await this.releaseReservedTickets(userId, dto.items);
       
-      // Re-throw the error to let NestJS handle the HTTP status code
       throw error;
     }
   }
@@ -212,7 +201,7 @@ export class BookingService {
         order_number: bookingData.orderNumber,
         user_id: bookingData.userId,
         total_amount: bookingData.totalAmount,
-        status: ORDER_STATUS.PENDING,
+        status: ORDER_STATUS.PAID,
         event_id: bookingData.eventId,
         created_at: new Date(),
         updated_at: new Date(),
@@ -220,6 +209,8 @@ export class BookingService {
 
       // Create order items and confirm tickets
       for (const item of bookingData.items) {
+        const total_price = item.unit_price * item.quantity;
+        const final_price = total_price - item.discount_amount;
         // Create order item
         await queryRunner.manager.save(OrderItems, {
           order_id: order.id,
@@ -227,24 +218,50 @@ export class BookingService {
           show_id: item.show_id,
           quantity: item.quantity,
           unit_price: item.unit_price,
-          total_price: item.unit_price * item.quantity,
+          total_price: total_price,
+          final_price: final_price,
+          discount_amount: item.discount_amount,
           created_at: new Date(),
           updated_at: new Date(),
         });
+
+        const res = await queryRunner.manager
+          .createQueryBuilder()
+          .update(Tickets)
+          .set({ total_ticket: () => `total_ticket - ${item.quantity}` })
+          .where('id = :id AND total_ticket >= :qty', { id: item.ticket_id, qty: item.quantity })
+          .execute();
+
+        if (res.affected === 0) {
+          throw new Error(`Not enough ticket quantity in DB for ticket ${item.ticket_id}`);
+        }
         
       }
 
-      // Update booking status
-      await this.redisService.set(`booking:${bookingData.bookingId}`, {
-        ...bookingData,
-        status: 'CONFIRMED',
-        orderId: order.id,
-        confirmedAt: new Date().toISOString()
-      }, 86400); // 24 hours
-
+      if (bookingData.paymentInfo) {
+        const p = bookingData.paymentInfo;
+        await queryRunner.manager.save(Payments, {
+          user_id: bookingData.userId,
+          order_id: order.id,
+          amount: p.amount ?? bookingData.totalAmount,
+          currency: p.currency ?? 'VND',
+          provider: p.provider ?? 'UNKNOWN',
+          method: p.method as PAYMENT_METHOD,
+          status: (p.status as PAYMENT_STATUS) ?? PAYMENT_STATUS.SUCCEEDED,
+          transaction_id: p.transactionId ?? '',
+          failure_msg: p.failureReason ?? '',
+          created_at: new Date(),
+          updated_at: new Date(),
+        });
+      }
+  
       await queryRunner.commitTransaction();
-      
       this.logger.log(`✅ Booking ${bookingData.bookingId} processed successfully, Order ID: ${order.id}`);
+  
+      // Xác nhận Redis: xóa reserved/lock (không hoàn vé)
+      for (const item of bookingData.items) {
+        await this.redisService.confirmReservation(item.ticket_id, bookingData.userId, item.quantity);
+      }   
 
     } catch (error) {
       await queryRunner.rollbackTransaction();

@@ -29,6 +29,7 @@ import redisConfig from './config/redis.config';
 
 import { UserRolePermissionModule } from './modules/user-role-permission/user-role-permission.module';
 import { BookingModule } from './modules/booking/booking.module';
+import { OrdersModule } from './modules/orders/orders.module';
 
 @Module({
   imports: [
@@ -53,6 +54,7 @@ import { BookingModule } from './modules/booking/booking.module';
     CloudinaryModule,
     UserRolePermissionModule,
     BookingModule,
+    OrdersModule,
   ],
   controllers: [AppController],
   providers: [

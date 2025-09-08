@@ -159,46 +159,46 @@ export class RedisService implements OnModuleInit {
     }
   `
 
-  // private readonly confirmTicketScript = `
-  //   local ticketId = ARGV[1]
-  //   local userId = ARGV[2]
-  //   local quantity = tonumber(ARGV[3])
+  private readonly confirmTicketScript = `
+    local ticketId = ARGV[1]
+    local userId = ARGV[2]
+    local quantity = tonumber(ARGV[3])
     
-  //   local reservedKey = 'ticket:' .. ticketId .. ':reserved:' .. userId
-  //   local confirmedKey = 'ticket:' .. ticketId .. ':confirmed:' .. userId
-  //   local lockKey = 'ticket:' .. ticketId .. ':lock:' .. userId
+    local reservedKey = 'ticket:' .. ticketId .. ':reserved:' .. userId
+    local confirmedKey = 'ticket:' .. ticketId .. ':confirmed:' .. userId
+    local lockKey = 'ticket:' .. ticketId .. ':lock:' .. userId
     
-  //   -- Check if reservation exists
-  //   local reserved = redis.call('GET', reservedKey)
-  //   if not reserved then
-  //     return {status = 'NOT_FOUND', message = 'No reservation found for this user'}
-  //   end
+    -- Check if reservation exists
+    local reserved = redis.call('GET', reservedKey)
+    if not reserved then
+      return {status = 'NOT_FOUND', message = 'No reservation found for this user'}
+    end
     
-  //   local reservedQuantity = tonumber(reserved)
-  //   if reservedQuantity < quantity then
-  //     return {status = 'INSUFFICIENT', message = 'Cannot confirm more tickets than reserved', reserved = reservedQuantity, requested = quantity}
-  //   end
+    local reservedQuantity = tonumber(reserved)
+    if reservedQuantity < quantity then
+      return {status = 'INSUFFICIENT', message = 'Cannot confirm more tickets than reserved', reserved = reservedQuantity, requested = quantity}
+    end
     
-  //   -- Confirm tickets atomically
-  //   if reservedQuantity == quantity then
-  //     -- Move entire reservation to confirmed
-  //     redis.call('RENAME', reservedKey, confirmedKey)
-  //     redis.call('EXPIRE', confirmedKey, 86400) -- 24 hours
-  //     redis.call('DEL', lockKey)
-  //   else
-  //     -- Partial confirmation
-  //     redis.call('DECRBY', reservedKey, quantity)
-  //     local existingConfirmed = tonumber(redis.call('GET', confirmedKey) or '0')
-  //     redis.call('INCRBY', confirmedKey, quantity)
-  //     redis.call('EXPIRE', confirmedKey, 86400)
-  //   end
+    -- Confirm tickets atomically
+    if reservedQuantity == quantity then
+      -- Move entire reservation to confirmed
+      redis.call('RENAME', reservedKey, confirmedKey)
+      redis.call('EXPIRE', confirmedKey, 86400) -- 24 hours
+      redis.call('DEL', lockKey)
+    else
+      -- Partial confirmation
+      redis.call('DECRBY', reservedKey, quantity)
+      local existingConfirmed = tonumber(redis.call('GET', confirmedKey) or '0')
+      redis.call('INCRBY', confirmedKey, quantity)
+      redis.call('EXPIRE', confirmedKey, 86400)
+    end
     
-  //   return {
-  //     status = 'SUCCESS',
-  //     message = 'Tickets confirmed successfully',
-  //     confirmed = quantity
-  //   }
-  // `;
+    return {
+      status = 'SUCCESS',
+      message = 'Tickets confirmed successfully',
+      confirmed = quantity
+    }
+  `;
   async reserveTickets(ticketId: number, userId: number, quantity: number, lockDuration: number = 300): Promise<{
     status: 'SUCCESS' | 'OUT_OF_STOCK' | 'ALREADY_RESERVED' | 'LOCKED' | 'ERROR';
     message: string;
@@ -315,50 +315,36 @@ export class RedisService implements OnModuleInit {
     return this.del(`show:${showId}`);
   }
 
-  // async confirmReservedTickets(ticketId: number, userId: number, quantity: number): Promise<{
-  //   status: 'SUCCESS' | 'NOT_FOUND' | 'INSUFFICIENT' | 'ERROR';
-  //   message: string;
-  //   confirmed?: number;
-  // }> {
-  //   try {
-  //     const result = await this.redis.eval(
-  //       this.confirmTicketScript,
-  //       0,
-  //       ticketId.toString(),
-  //       userId.toString(),
-  //       quantity.toString()
-  //     ) as {
-  //       status: 'SUCCESS' | 'NOT_FOUND' | 'INSUFFICIENT' | 'ERROR';
-  //       message: string;
-  //       confirmed?: number;
-  //     };
+  async confirmReservation(ticketId: number, userId: number, quantity: number): Promise<{
+    status: 'SUCCESS' | 'NOT_FOUND' | 'INSUFFICIENT' | 'ERROR';
+    message: string;
+    confirmed?: number;
+  }> {
+    try {
+      const reservedKey = `ticket:${ticketId}:reserved:${userId}`;
+      const lockKey = `ticket:${ticketId}:lock:${userId}`;
+      const reserved = await this.redis.get(reservedKey);
+      if (!reserved) {
+        return { status: 'NOT_FOUND', message: 'No reservation to confirm' };
+      }
+      const reservedQuantity = parseInt(reserved, 10);
+      if (reservedQuantity < quantity) {
+        return { status: 'INSUFFICIENT', message: 'Reserved quantity is less than requested confirm' };
+      }
 
-  //     this.logger.log(`✅ Confirmation attempt for ticket ${ticketId}, user ${userId}, quantity ${quantity}: ${result.status}`);
-  //     return result;
-  //   } catch (error) {
-  //     this.logger.error(`❌ Error confirming tickets:`, error);
-  //     return {
-  //       status: 'ERROR',
-  //       message: 'Internal error during confirmation'
-  //     };
-  //   }
-  // }
-
-  // async confirmReservedTicket(ticketId: number, userId: number): Promise<boolean> {
-  //   const reservedKey = `ticket:${ticketId}:reserved:${userId}`;
-  //   const confirmedKey = `ticket:${ticketId}:confirmed:${userId}`;
-    
-  //   try {
-  //     await this.redis.rename(reservedKey, confirmedKey);
-  //     await this.redis.expire(confirmedKey, 86400);
-
-  //     this.logger.log(`✅ Confirmed reserved tickets for user ${userId}, ticket ${ticketId}`);
-  //     return true;
-  //   } catch (error) {
-  //     this.logger.error(`Failed to confirm reserved tickets:`, error);
-  //     return false;
-  //   }
-  // }
+      if (reservedQuantity === quantity) {
+        await this.redis.del(reservedKey);
+        await this.redis.del(lockKey);
+      } else {
+        await this.redis.decrby(reservedKey, quantity);
+      }
+      this.logger.log(`✅ Confirmed reservation for ticket ${ticketId}, user ${userId}, qty ${quantity}`);
+      return { status: 'SUCCESS', message: 'Confirmed', confirmed: quantity };
+    } catch (e) {
+      this.logger.error('Confirm reservation error:', e);
+      return { status: 'ERROR', message: 'Internal error' };
+    }
+  }
 
   async getTicketTracking(ticketId: number): Promise<{
     reserved: number;
