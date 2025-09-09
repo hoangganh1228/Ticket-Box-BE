@@ -30,6 +30,11 @@ export class BookingItemDto {
 }
 
 export class CreateBookingDto {
+  @IsOptional()
+  @IsNumber()
+  @IsPositive()
+  userId?: number;
+
   @IsNumber()
   @IsPositive()
   event_id: number;        

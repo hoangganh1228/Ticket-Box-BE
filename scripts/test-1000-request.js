@@ -3,41 +3,36 @@ const fs = require('fs');
 const path = require('path');
 
 // Configuration
-const API_URL = 'http://localhost:3001/events/115/booking';
-const TOTAL_REQUESTS = 6000;
-const CONCURRENT_REQUESTS = 1000; // Số requests đồng thời
-const REQUEST_TIMEOUT = 30000; // 30 giây
+const CONFIG = {
+  BASE_URL: 'http://localhost:3000',
+  ENDPOINT: '/events/3/booking',
+  TOTAL_REQUESTS: 1000,
+  CONCURRENT_REQUESTS: 5, // Giảm xuống 5
+  REQUEST_TIMEOUT: 30000,
+};
 
-// Test data
-const bookingData = {
-  event_id: 115,
-  total_amount: 40000,
+// Booking data theo yêu cầu
+const BOOKING_DATA = {
+  event_id: 3,
   discount_amount: 0,
-  final_amount: 40000,
   items: [
     {
-      ticket_id: 186,
-      show_id: 208,
+      ticket_id: 3,
+      show_id: 3,
+      unit_price: 2000,
       quantity: 1,
-      unit_price: 0,
-      total_price: 0,
-      discount_amount: 0,
-      final_price: 0,
-      special_requests: "Ghi chú cho vé này"
+      special_requests: "Ghi chú cho vé này! HEHEHE"
     },
     {
-      ticket_id: 187,
-      show_id: 208,
+      ticket_id: 4,
+      unit_price: 10000,
+      show_id: 3,
       quantity: 1,
-      unit_price: 1000,
-      total_price: 4000,
-      discount_amount: 0,
-      final_price: 4000,
-      special_requests: "Ghi chú cho vé ưu đãi"
+      special_requests: "Ghi chú cho vé ưu đãi! HEHEHE"
     }
   ],
   phone: "0123456789",
-  email: "user@example.com",
+  email: "hoanganh@example.com",
   address: "123 Main St",
   note: "Ghi chú đơn hàng"
 };
@@ -54,20 +49,36 @@ const stats = {
   successfulBookings: []
 };
 
-// Create axios instance with timeout
-const api = axios.create({
-  timeout: REQUEST_TIMEOUT,
-  headers: {
-    'Content-Type': 'application/json'
-  }
-});
+// Function to create unique booking data for each user
+function createBookingData(userId) {
+  return {
+    ...BOOKING_DATA,
+    phone: `0123456${userId.toString().padStart(4, '0')}`,
+    email: `user${userId}@example.com`,
+    address: `${userId} Main St`,
+    note: `Ghi chú đơn hàng ${userId}`
+  };
+}
 
 // Function to make a single booking request
-async function makeBookingRequest(requestId) {
+async function makeBookingRequest(userId) {
   const startTime = Date.now();
   
   try {
-    const response = await api.post(API_URL, bookingData);
+    const bookingData = createBookingData(userId);
+    
+    const response = await axios.post(
+      `${CONFIG.BASE_URL}${CONFIG.ENDPOINT}`,
+      bookingData,
+      {
+        timeout: CONFIG.REQUEST_TIMEOUT,
+        headers: {
+          'Content-Type': 'application/json',
+          'X-User-ID': userId.toString()
+        }
+      }
+    );
+    
     const responseTime = Date.now() - startTime;
     
     stats.success++;
@@ -75,14 +86,15 @@ async function makeBookingRequest(requestId) {
     
     if (response.data.bookingId) {
       stats.successfulBookings.push({
-        requestId,
+        userId,
         bookingId: response.data.bookingId,
+        orderNumber: response.data.orderNumber,
         responseTime,
         status: response.data.status
       });
     }
     
-    console.log(`✅ Request ${requestId}: ${response.status} - ${responseTime}ms - ${response.data.status}`);
+    console.log(`✅ User ${userId}: ${response.status} - ${responseTime}ms - ${response.data.status}`);
     
   } catch (error) {
     const responseTime = Date.now() - startTime;
@@ -92,62 +104,63 @@ async function makeBookingRequest(requestId) {
     const errorKey = error.response?.status || error.code || 'UNKNOWN';
     stats.errors[errorKey] = (stats.errors[errorKey] || 0) + 1;
     
-    console.log(`❌ Request ${requestId}: ${errorKey} - ${responseTime}ms - ${error.message}`);
+    console.log(`❌ User ${userId}: ${errorKey} - ${responseTime}ms - ${error.message}`);
   }
   
   stats.total++;
 }
 
-// Function to create batches of concurrent requests
-async function runBatch(batchNumber, batchSize) {
-  const promises = [];
-  
-  for (let i = 0; i < batchSize; i++) {
-    const requestId = batchNumber * CONCURRENT_REQUESTS + i + 1;
-    promises.push(makeBookingRequest(requestId));
-  }
-  
+// Function to run batches of concurrent requests
+async function runBatch(batchNumber, userIds) {
+  const promises = userIds.map(userId => makeBookingRequest(userId));
   await Promise.all(promises);
-  console.log(`📦 Batch ${batchNumber + 1} completed`);
+  console.log(`📦 Batch ${batchNumber + 1} completed (${userIds.length} requests)`);
 }
 
 // Main load test function
 async function runLoadTest() {
-  console.log(`�� Starting load test: ${TOTAL_REQUESTS} requests with ${CONCURRENT_REQUESTS} concurrent`);
-  console.log(`📊 API: ${API_URL}`);
-  console.log(`⏰ Timeout: ${REQUEST_TIMEOUT}ms`);
+  console.log('�� Starting Load Test - 1000 Requests');
+  console.log(`�� Target: ${CONFIG.TOTAL_REQUESTS} requests`);
+  console.log(`⚡ Concurrent: ${CONFIG.CONCURRENT_REQUESTS} requests`);
+  console.log(`�� Endpoint: ${CONFIG.BASE_URL}${CONFIG.ENDPOINT}`);
   console.log('=' * 60);
   
   stats.startTime = Date.now();
   
-  const totalBatches = Math.ceil(TOTAL_REQUESTS / CONCURRENT_REQUESTS);
+  // Create user IDs from 1 to 1000
+  const userIds = Array.from({ length: CONFIG.TOTAL_REQUESTS }, (_, i) => i + 1);
   
-  for (let batch = 0; batch < totalBatches; batch++) {
-    const remainingRequests = TOTAL_REQUESTS - (batch * CONCURRENT_REQUESTS);
-    const currentBatchSize = Math.min(CONCURRENT_REQUESTS, remainingRequests);
+  // Split into batches
+  const batches = [];
+  for (let i = 0; i < userIds.length; i += CONFIG.CONCURRENT_REQUESTS) {
+    batches.push(userIds.slice(i, i + CONFIG.CONCURRENT_REQUESTS));
+  }
+  
+  // Process batches
+  for (let batchIndex = 0; batchIndex < batches.length; batchIndex++) {
+    const batch = batches[batchIndex];
     
-    await runBatch(batch, currentBatchSize);
+    console.log(`📦 Processing batch ${batchIndex + 1}/${batches.length} (${batch.length} requests)`);
     
-    // Small delay between batches to avoid overwhelming
-    if (batch < totalBatches - 1) {
+    await runBatch(batchIndex, batch);
+    
+    // Small delay between batches
+    if (batchIndex < batches.length - 1) {
       await new Promise(resolve => setTimeout(resolve, 100));
     }
   }
   
   stats.endTime = Date.now();
-  
-  // Generate report
   generateReport();
 }
 
 // Function to generate detailed report
 function generateReport() {
   const totalTime = stats.endTime - stats.startTime;
-  const avgResponseTime = stats.responseTimes.reduce((a, b) => a + b, 0) / stats.responseTimes.length;
-  const minResponseTime = Math.min(...stats.responseTimes);
-  const maxResponseTime = Math.max(...stats.responseTimes);
+  const avgResponseTime = stats.responseTimes.length > 0 
+    ? stats.responseTimes.reduce((a, b) => a + b, 0) / stats.responseTimes.length 
+    : 0;
   
-  // Calculate percentiles
   const sortedTimes = stats.responseTimes.sort((a, b) => a - b);
   const p50 = sortedTimes[Math.floor(sortedTimes.length * 0.5)];
   const p90 = sortedTimes[Math.floor(sortedTimes.length * 0.9)];
@@ -162,19 +175,19 @@ function generateReport() {
       successRate: `${((stats.success / stats.total) * 100).toFixed(2)}%`,
       totalTime: `${totalTime}ms`,
       requestsPerSecond: `${(stats.total / (totalTime / 1000)).toFixed(2)}`,
-      concurrentRequests: CONCURRENT_REQUESTS
+      concurrentRequests: CONFIG.CONCURRENT_REQUESTS
     },
     responseTime: {
       average: `${avgResponseTime.toFixed(2)}ms`,
-      minimum: `${minResponseTime}ms`,
-      maximum: `${maxResponseTime}ms`,
+      minimum: `${Math.min(...stats.responseTimes)}ms`,
+      maximum: `${Math.max(...stats.responseTimes)}ms`,
       p50: `${p50}ms`,
       p90: `${p90}ms`,
       p95: `${p95}ms`,
       p99: `${p99}ms`
     },
     errors: stats.errors,
-    successfulBookings: stats.successfulBookings.slice(0, 10) // First 10 for reference
+    successfulBookings: stats.successfulBookings.slice(0, 10)
   };
   
   // Console output
@@ -187,7 +200,6 @@ function generateReport() {
   console.log(`Success Rate: ${report.summary.successRate}`);
   console.log(`Total Time: ${report.summary.totalTime}`);
   console.log(`Requests/Second: ${report.summary.requestsPerSecond}`);
-  console.log(`Concurrent: ${report.summary.concurrentRequests}`);
   
   console.log('\n⏱️  RESPONSE TIMES');
   console.log(`Average: ${report.responseTime.average}`);
@@ -205,17 +217,17 @@ function generateReport() {
     });
   }
   
-  // Save detailed report to file
+  // Save report to file
   const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
-  const reportFile = `load-test-report-${timestamp}.json`;
+  const reportFile = `load-test-1000-${timestamp}.json`;
   const reportPath = path.join(__dirname, reportFile);
   
   fs.writeFileSync(reportPath, JSON.stringify(report, null, 2));
-  console.log(`\n💾 Detailed report saved to: ${reportFile}`);
+  console.log(`\n💾 Report saved to: ${reportFile}`);
   
-  // Save successful bookings for verification
+  // Save successful bookings
   if (stats.successfulBookings.length > 0) {
-    const bookingsFile = `successful-bookings-${timestamp}.json`;
+    const bookingsFile = `successful-bookings-1000-${timestamp}.json`;
     const bookingsPath = path.join(__dirname, bookingsFile);
     fs.writeFileSync(bookingsPath, JSON.stringify(stats.successfulBookings, null, 2));
     console.log(`💾 Successful bookings saved to: ${bookingsFile}`);

@@ -160,46 +160,6 @@ export class RedisService implements OnModuleInit {
     }
   `
 
-  private readonly confirmTicketScript = `
-    local ticketId = ARGV[1]
-    local userId = ARGV[2]
-    local quantity = tonumber(ARGV[3])
-    
-    local reservedKey = 'ticket:' .. ticketId .. ':reserved:' .. userId
-    local confirmedKey = 'ticket:' .. ticketId .. ':confirmed:' .. userId
-    local lockKey = 'ticket:' .. ticketId .. ':lock:' .. userId
-    
-    -- Check if reservation exists
-    local reserved = redis.call('GET', reservedKey)
-    if not reserved then
-      return {status = 'NOT_FOUND', message = 'No reservation found for this user'}
-    end
-    
-    local reservedQuantity = tonumber(reserved)
-    if reservedQuantity < quantity then
-      return {status = 'INSUFFICIENT', message = 'Cannot confirm more tickets than reserved', reserved = reservedQuantity, requested = quantity}
-    end
-    
-    -- Confirm tickets atomically
-    if reservedQuantity == quantity then
-      -- Move entire reservation to confirmed
-      redis.call('RENAME', reservedKey, confirmedKey)
-      redis.call('EXPIRE', confirmedKey, 86400) -- 24 hours
-      redis.call('DEL', lockKey)
-    else
-      -- Partial confirmation
-      redis.call('DECRBY', reservedKey, quantity)
-      local existingConfirmed = tonumber(redis.call('GET', confirmedKey) or '0')
-      redis.call('INCRBY', confirmedKey, quantity)
-      redis.call('EXPIRE', confirmedKey, 86400)
-    end
-    
-    return {
-      status = 'SUCCESS',
-      message = 'Tickets confirmed successfully',
-      confirmed = quantity
-    }
-  `;
   async reserveTickets(ticketId: number, userId: number, quantity: number, lockDuration: number = 300): Promise<{
     status: 'SUCCESS' | 'OUT_OF_STOCK' | 'ALREADY_RESERVED' | 'LOCKED' | 'ERROR';
     message: string;
@@ -300,19 +260,42 @@ export class RedisService implements OnModuleInit {
     await pipe.exec();
   }
 
+  async cleanupReservationHolds(ticketId: number, userId: number): Promise<number> {
+    try {
+      let cursor = '0';
+      let removed = 0;
+      const pattern = `t:${ticketId}:u:${userId}:*`;
+      do {
+        const [nextCursor, scanned] = await this.redis.zscan('reservations:expiring', cursor, 'MATCH', pattern, 'COUNT', 100);  // zscan:scans members of the ZSET, not blocking the server.
+        cursor = nextCursor;
+        if (Array.isArray(scanned) && scanned.length > 0) {
+          const pipe = this.redis.pipeline();
+          for (let i = 0; i < scanned.length; i += 2) {
+            const member = scanned[i];
+            pipe.zrem('reservations:expiring', member);
+            pipe.del(`reservations:meta:${member}`);
+            removed++;
+          }
+          await pipe.exec();
+        }
+      } while (cursor !== '0');
+      if (removed > 0) this.logger.log(`🧹 Removed ${removed} hold(s) for t:${ticketId} u:${userId}`);
+      return removed;
+    } catch (e) {
+      this.logger.error('cleanupReservationHolds error:', e);
+      return 0;
+    }
+  }
+  
   async processExpiredReservationsBatch(maxBatchSize: number = 100) {
     const now = Date.now();
     const items = await this.redis.zrangebyscore('reservations:expiring', 0, now, 'LIMIT', 0, maxBatchSize);
     let restored = 0;
     for(const item of items) {
       const meta = await this.redis.hgetall(`reservations:meta:${item}`);
-      console.log('meta', meta);
       const ticketId = parseInt(meta.ticketId || '0', 10);
       const userId = parseInt(meta.userId || '0', 10);
       const quantity = parseInt(meta.quantity || '0', 10);
-      console.log('ticketId', ticketId);
-      console.log('userId', userId);
-      console.log('quantity', quantity);
       if (!ticketId || !userId || !quantity) {
         await this.redis.zrem('reservations:expiring', item);
         await this.redis.del(`reservations:meta:${item}`);
@@ -394,6 +377,7 @@ export class RedisService implements OnModuleInit {
       if (reservedQuantity === quantity) {
         await this.redis.del(reservedKey);
         await this.redis.del(lockKey);
+        await this.cleanupReservationHolds(ticketId, userId);
       } else {
         await this.redis.decrby(reservedKey, quantity);
       }
