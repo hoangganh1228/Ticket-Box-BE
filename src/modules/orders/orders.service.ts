@@ -6,6 +6,7 @@ import { MockBankService, BankPaymentRequest } from './mock-bank.service';
 import { PAYMENT_METHOD } from 'src/common/enums/payment.enum';
 import { RedisService } from 'src/common/redis/redis.service';
 import { RabbitmqService } from 'src/common/rabbitmq/rabbitmq.service';
+import { ORDER_STATUS } from 'src/common/enums/order_status.enum';
 
 @Injectable()
 export class OrdersService {
@@ -50,7 +51,7 @@ export class OrdersService {
     if (bankResponse.success) {
       const updated = {
         ...order,
-        status: 'PAID',
+        status: ORDER_STATUS.PAID,
         paidAt: new Date().toISOString(),
         paymentInfo: {
           amount: bankRequest.amount,
@@ -71,7 +72,7 @@ export class OrdersService {
         bookingId: updated.bookingId,
         userId: updated.userId,
         eventId: updated.eventId,
-        dto: updated, // gửi cả paymentInfo
+        dto: updated,
         retryCount: 0,
       });
 

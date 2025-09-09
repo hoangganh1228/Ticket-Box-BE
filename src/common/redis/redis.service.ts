@@ -137,7 +137,8 @@ export class RedisService implements OnModuleInit {
     local reservedQuantity = tonumber(reserved)
     if reservedQuantity < quantity then
       return {status = 'INSUFFICIENT_RESERVATION', message = 'User has less reservations than requested'}
-
+    end
+    
     -- Release tickets atomically
     redis.call('INCRBY', availableKey, quantity)
     
@@ -226,8 +227,11 @@ export class RedisService implements OnModuleInit {
           available: available ? parseInt(available.toString()) : undefined,
           expiresAt: expiresAt ? parseInt(expiresAt.toString()) : undefined
         };
-        
         this.logger.log(`🎫 Reservation attempt for ticket ${ticketId}, user ${userId}, quantity ${quantity}: ${parsedResult.status}`);
+        if(parsedResult.status === 'SUCCESS') {
+          await this.addReservationExpiry(ticketId, userId, quantity, 300);
+        }
+        
         return parsedResult;
       }
 
@@ -277,6 +281,61 @@ export class RedisService implements OnModuleInit {
     }
   }
 
+  private buildReservationMember(ticketId: number, userId: number, quantity: number) {
+    return `t:${ticketId}:u:${userId}:q:${quantity}:n:${Date.now()}`;
+  }
+
+  async addReservationExpiry(ticketId: number, userId: number, quantity: number, ttlSeconds: number) {
+    const member = this.buildReservationMember(ticketId, userId, quantity);
+    const score = Date.now() + ttlSeconds * 1000;
+
+    const pipe = this.redis.pipeline();
+    pipe.zadd('reservations:expiring', score, member);
+    pipe.hset(`reservations:meta:${member}`, {
+      ticketId: String(ticketId),
+      userId: String(userId),
+      quantity: String(quantity),
+    } as any);
+    pipe.expire(`reservations:meta:${member}`, ttlSeconds + 600); // giữ lâu hơn TTL
+    await pipe.exec();
+  }
+
+  async processExpiredReservationsBatch(maxBatchSize: number = 100) {
+    const now = Date.now();
+    const items = await this.redis.zrangebyscore('reservations:expiring', 0, now, 'LIMIT', 0, maxBatchSize);
+    let restored = 0;
+    for(const item of items) {
+      const meta = await this.redis.hgetall(`reservations:meta:${item}`);
+      console.log('meta', meta);
+      const ticketId = parseInt(meta.ticketId || '0', 10);
+      const userId = parseInt(meta.userId || '0', 10);
+      const quantity = parseInt(meta.quantity || '0', 10);
+      console.log('ticketId', ticketId);
+      console.log('userId', userId);
+      console.log('quantity', quantity);
+      if (!ticketId || !userId || !quantity) {
+        await this.redis.zrem('reservations:expiring', item);
+        await this.redis.del(`reservations:meta:${item}`);
+        continue;
+      }
+
+      const reservedKey = `ticket:${ticketId}:reserved:${userId}`;
+      const reserved = await this.redis.get(reservedKey);
+      if(!reserved) {
+        const availableKey = `ticket:${ticketId}:available`;
+        await this.redis.incrby(availableKey, quantity);
+        
+        restored += quantity;
+
+        await this.redis.zrem('reservations:expiring', item);
+        await this.redis.del(`reservations:meta:${item}`);
+        this.logger.log(`🧾 Restored ${quantity} tickets for ticket ${ticketId} (user ${userId})`);
+      } else {
+
+      }
+    }
+    return restored;
+  }
   
   async getEvent(eventId: number) {
     return this.get(`event:${eventId}`);
@@ -403,18 +462,12 @@ export class RedisService implements OnModuleInit {
     return this.redis.ping();
   }
 
-  /**
-   * Initialize ticket inventory in Redis
-   */
   async initializeTicketInventory(ticketId: number, totalTickets: number): Promise<void> {
     const availableKey = `ticket:${ticketId}:available`;
     await this.redis.set(availableKey, totalTickets);
     this.logger.log(`🎫 Initialized inventory for ticket ${ticketId}: ${totalTickets} tickets`);
   }
 
-  /**
-   * Get ticket availability
-   */
   async getTicketAvailability(ticketId: number): Promise<number> {
     const availableKey = `ticket:${ticketId}:available`;
     const available = await this.redis.get(availableKey);

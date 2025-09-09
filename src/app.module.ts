@@ -30,6 +30,7 @@ import redisConfig from './config/redis.config';
 import { UserRolePermissionModule } from './modules/user-role-permission/user-role-permission.module';
 import { BookingModule } from './modules/booking/booking.module';
 import { OrdersModule } from './modules/orders/orders.module';
+import { ScheduleModule } from '@nestjs/schedule';
 
 @Module({
   imports: [
@@ -55,6 +56,7 @@ import { OrdersModule } from './modules/orders/orders.module';
     UserRolePermissionModule,
     BookingModule,
     OrdersModule,
+    ScheduleModule.forRoot(),
   ],
   controllers: [AppController],
   providers: [

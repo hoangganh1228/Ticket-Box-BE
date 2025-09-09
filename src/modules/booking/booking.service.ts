@@ -74,6 +74,8 @@ export class BookingService {
         userId,
         items: dto.items,
         totalAmount: this.calculateTotalAmount(dto.items),
+        discountAmount: dto.discount_amount,
+        finalAmount: this.calculateTotalAmount(dto.items) - dto.discount_amount,
         eventId: dto.event_id,
         status: 'RESERVED',
         reservedAt: new Date().toISOString(),
@@ -189,7 +191,6 @@ export class BookingService {
 
   async processBookingFromQueue(bookingData: any): Promise<void> {
     const queryRunner = this.dataSource.createQueryRunner();
-    
     try {
       await queryRunner.connect();
       await queryRunner.startTransaction();
@@ -201,16 +202,17 @@ export class BookingService {
         order_number: bookingData.orderNumber,
         user_id: bookingData.userId,
         total_amount: bookingData.totalAmount,
+        discount_amount: bookingData.discountAmount,
+        final_amount: bookingData.finalAmount,
         status: ORDER_STATUS.PAID,
         event_id: bookingData.eventId,
         created_at: new Date(),
         updated_at: new Date(),
+        expires_at: bookingData.expiresAt,
       });
-
       // Create order items and confirm tickets
       for (const item of bookingData.items) {
         const total_price = item.unit_price * item.quantity;
-        const final_price = total_price - item.discount_amount;
         // Create order item
         await queryRunner.manager.save(OrderItems, {
           order_id: order.id,
@@ -219,8 +221,8 @@ export class BookingService {
           quantity: item.quantity,
           unit_price: item.unit_price,
           total_price: total_price,
-          final_price: final_price,
           discount_amount: item.discount_amount,
+          special_requests: item.special_requests,
           created_at: new Date(),
           updated_at: new Date(),
         });

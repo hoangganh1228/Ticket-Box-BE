@@ -21,16 +21,7 @@ export class BookingItemDto {
 
   @IsNumber()
   unit_price: number;  
-
-  @IsNumber()
-  total_price: number; 
-
-  @IsNumber()
-  @Min(0)
-  discount_amount: number; 
-
-  @IsNumber()
-  final_price: number;     
+  
 
   @IsOptional()
   @IsString()
@@ -44,14 +35,8 @@ export class CreateBookingDto {
   event_id: number;        
 
   @IsNumber()
-  total_amount: number;    
-
-  @IsNumber()
   @Min(0)
   discount_amount: number; 
-
-  @IsNumber()
-  final_amount: number;    
 
   @IsArray()
   @ValidateNested({ each: true })
