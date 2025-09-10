@@ -17,6 +17,7 @@ export class BookingController {
   @Post('booking')
   async createBooking(@Req() req: any, @Body() dto: CreateBookingDto) {
     const userId = req.user?.sub ?? dto.userId ?? 1; // Fallback for testing
+    console.log('userId', userId);
     const userEmail = req.user?.email ?? dto.email ?? "test@example.com";
     return this.bookingService.createBooking(userId, dto, userEmail);
   }

@@ -226,7 +226,11 @@ function generateReport() {
   // Save report to file
   const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
   const reportFile = `load-test-1000-${timestamp}.json`;
-  const reportPath = path.join(__dirname, reportFile);
+  const RESULTS_DIR = path.join(__dirname, 'result');
+  if (!fs.existsSync(RESULTS_DIR)) {
+    fs.mkdirSync(RESULTS_DIR, { recursive: true });
+  }
+  const reportPath = path.join(RESULTS_DIR, reportFile);
   
   fs.writeFileSync(reportPath, JSON.stringify(report, null, 2));
   console.log(`\n💾 Report saved to: ${reportFile}`);
@@ -234,7 +238,7 @@ function generateReport() {
   // Save successful bookings
   if (stats.successfulBookings.length > 0) {
     const bookingsFile = `successful-bookings-1000-${timestamp}.json`;
-    const bookingsPath = path.join(__dirname, bookingsFile);
+    const bookingsPath = path.join(RESULTS_DIR, bookingsFile);
     fs.writeFileSync(bookingsPath, JSON.stringify(stats.successfulBookings, null, 2));
     console.log(`💾 Successful bookings saved to: ${bookingsFile}`);
   }

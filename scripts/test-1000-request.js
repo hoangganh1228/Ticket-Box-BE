@@ -6,8 +6,8 @@ const path = require('path');
 const CONFIG = {
   BASE_URL: 'http://localhost:3000',
   ENDPOINT: '/events/3/booking',
-  TOTAL_REQUESTS: 1000,
-  CONCURRENT_REQUESTS: 5, // Giảm xuống 5
+  TOTAL_REQUESTS: 200,
+  CONCURRENT_REQUESTS: 200, // Giảm xuống 5
   REQUEST_TIMEOUT: 30000,
 };
 
@@ -19,14 +19,14 @@ const BOOKING_DATA = {
     {
       ticket_id: 3,
       show_id: 3,
-      unit_price: 2000,
       quantity: 1,
+      unit_price: 2000,
       special_requests: "Ghi chú cho vé này! HEHEHE"
     },
     {
       ticket_id: 4,
-      unit_price: 10000,
       show_id: 3,
+      unit_price: 1000,
       quantity: 1,
       special_requests: "Ghi chú cho vé ưu đãi! HEHEHE"
     }
@@ -53,6 +53,7 @@ const stats = {
 function createBookingData(userId) {
   return {
     ...BOOKING_DATA,
+    userId: userId, // ✅ Thêm userId vào DTO body
     phone: `0123456${userId.toString().padStart(4, '0')}`,
     email: `user${userId}@example.com`,
     address: `${userId} Main St`,
@@ -66,8 +67,8 @@ async function makeBookingRequest(userId) {
   
   try {
     const bookingData = createBookingData(userId);
-    
-    const response = await axios.post(
+
+    const response1 = await axios.post(
       `${CONFIG.BASE_URL}${CONFIG.ENDPOINT}`,
       bookingData,
       {
@@ -80,7 +81,7 @@ async function makeBookingRequest(userId) {
     );
     
     const responseTime = Date.now() - startTime;
-    
+    const response = response1.data;
     stats.success++;
     stats.responseTimes.push(responseTime);
     
@@ -105,6 +106,11 @@ async function makeBookingRequest(userId) {
     stats.errors[errorKey] = (stats.errors[errorKey] || 0) + 1;
     
     console.log(`❌ User ${userId}: ${errorKey} - ${responseTime}ms - ${error.message}`);
+    
+    // Log error details for debugging
+    if (error.response?.data) {
+      console.log(`   Error details:`, error.response.data);
+    }
   }
   
   stats.total++;
@@ -220,7 +226,11 @@ function generateReport() {
   // Save report to file
   const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
   const reportFile = `load-test-1000-${timestamp}.json`;
-  const reportPath = path.join(__dirname, reportFile);
+  const RESULTS_DIR = path.join(__dirname, 'result');
+  if (!fs.existsSync(RESULTS_DIR)) {
+    fs.mkdirSync(RESULTS_DIR, { recursive: true });
+  }
+  const reportPath = path.join(RESULTS_DIR, reportFile);
   
   fs.writeFileSync(reportPath, JSON.stringify(report, null, 2));
   console.log(`\n💾 Report saved to: ${reportFile}`);
@@ -228,7 +238,7 @@ function generateReport() {
   // Save successful bookings
   if (stats.successfulBookings.length > 0) {
     const bookingsFile = `successful-bookings-1000-${timestamp}.json`;
-    const bookingsPath = path.join(__dirname, bookingsFile);
+    const bookingsPath = path.join(RESULTS_DIR, bookingsFile);
     fs.writeFileSync(bookingsPath, JSON.stringify(stats.successfulBookings, null, 2));
     console.log(`💾 Successful bookings saved to: ${bookingsFile}`);
   }
