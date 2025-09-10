@@ -7,6 +7,7 @@ import { PAYMENT_METHOD } from 'src/common/enums/payment.enum';
 import { RedisService } from 'src/common/redis/redis.service';
 import { RabbitmqService } from 'src/common/rabbitmq/rabbitmq.service';
 import { ORDER_STATUS } from 'src/common/enums/order_status.enum';
+import { NotificationsGateway } from '../notifications/notifications.gateway';
 
 @Injectable()
 export class OrdersService {
@@ -17,7 +18,9 @@ export class OrdersService {
     private readonly paymentsRepository: PaymentsRepository,
     private readonly mockBankService: MockBankService,
     private readonly redisService: RedisService,
-    private readonly rabbitmqService: RabbitmqService
+    private readonly rabbitmqService: RabbitmqService,
+    private readonly notificationsGateway: NotificationsGateway
+
   ) {}
 
   async getOrder(orderNumber: string) {
@@ -75,6 +78,28 @@ export class OrdersService {
         dto: updated,
         retryCount: 0,
       });
+
+      this.notificationsGateway.notifyOrderPaid(updated.userId, { 
+        orderNumber: updated.orderNumber, 
+        bookingId: updated.bookingId 
+      });
+
+      if(updated.email) {
+        await this.rabbitmqService.publishEmailNotification({
+          to: updated.email,
+          subject: `Thanh toán thành công đơn ${updated.orderNumber}`,
+          template: 'order-paid',
+          data: {
+            orderNumber: updated.orderNumber,
+            bookingId: updated.bookingId,
+            amount: updated.amount,
+            currency: updated.currency,
+            method: updated.method,
+            status: updated.status,
+            paidAt: updated.paidAt,
+          },
+        });
+      }
 
       this.logger.log(`📤 Published ORDER_CONFIRMED for ${orderNumber}`);
     }

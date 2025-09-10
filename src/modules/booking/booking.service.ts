@@ -12,6 +12,7 @@ import * as crypto from 'crypto';
 import { ShowsRepository } from '../shows/shows.repository';
 import { PAYMENT_METHOD, PAYMENT_STATUS } from 'src/common/enums/payment.enum';
 import { Payments } from 'src/database/entities/Payments';
+import { NotificationsGateway } from '../notifications/notifications.gateway';
 
 @Injectable()
 export class BookingService {
@@ -28,6 +29,7 @@ export class BookingService {
     private readonly redisService: RedisService,
     private readonly rabbitmqService: RabbitmqService,
     private readonly dataSource: DataSource,
+    private readonly notificationsGateway: NotificationsGateway
   ) {}
 
   async getInfoShow(showId: number) {
@@ -42,7 +44,7 @@ export class BookingService {
     return show;
   }
 
-  async createBooking(userId: number, dto: CreateBookingDto) {
+async createBooking(userId: number, dto: CreateBookingDto, userEmail: string) {
     this.logger.log(`🎫 Processing booking for user ${userId}, event ${dto.event_id}`);
 
     try {
@@ -78,6 +80,7 @@ export class BookingService {
         finalAmount: this.calculateTotalAmount(dto.items) - dto.discount_amount,
         eventId: dto.event_id,
         status: 'RESERVED',
+        email: userEmail,
         reservedAt: new Date().toISOString(),
         expiresAt: new Date(Date.now() + 5 * 60 * 1000).toISOString(), // 5 minutes
       };
@@ -97,7 +100,7 @@ export class BookingService {
     } catch (error) {
       this.logger.error(`❌ Error creating booking:`, error);
       
-      await this.releaseReservedTickets(userId, dto.items);
+      // await this.releaseReservedTickets(userId, dto.items);
       
       throw error;
     }
@@ -118,19 +121,16 @@ export class BookingService {
       status: string;
     }>;
     for (const item of items) {
-      // Check if ticket exists and get current availability
-      const ticket = await this.ticketsRepo.findOne({ 
-        where: { id: item.ticket_id },
-        relations: ['show']
-      });
-
-      if (!ticket) {
-        throw new NotFoundException(`Ticket with ID ${item.ticket_id} not found`);
-      }
-
       // Initialize inventory if not exists
       const inventoryExists = await this.redisService.exists(`ticket:${item.ticket_id}:available`);
       if (!inventoryExists) {
+        const ticket = await this.ticketsRepo.findOne({ 
+          where: { id: item.ticket_id },
+          relations: ['show']
+        });
+        if (!ticket) {
+          throw new NotFoundException(`Ticket with ID ${item.ticket_id} not found`);
+        }
         // Key doesn't exist, safe to initialize from database
         await this.redisService.initializeTicketInventory(item.ticket_id, ticket.total_ticket);
       }
@@ -151,7 +151,7 @@ export class BookingService {
 
       if (reservationResult.status !== 'SUCCESS') {
         // Release previously reserved tickets
-        await this.releaseReservedTickets(userId, items.slice(0, items.indexOf(item)));
+        // await this.releaseReservedTickets(userId, items.slice(0, items.indexOf(item)));
         
         return {
           status: reservationResult.status,
@@ -206,6 +206,7 @@ export class BookingService {
         final_amount: bookingData.finalAmount,
         status: ORDER_STATUS.PAID,
         event_id: bookingData.eventId,
+        email: bookingData.email,
         created_at: new Date(),
         updated_at: new Date(),
         expires_at: bookingData.expiresAt,
@@ -259,7 +260,10 @@ export class BookingService {
   
       await queryRunner.commitTransaction();
       this.logger.log(`✅ Booking ${bookingData.bookingId} processed successfully, Order ID: ${order.id}`);
-  
+      this.notificationsGateway.notifyBookingConfirmed(bookingData.userId, { 
+        bookingId: bookingData.bookingId, 
+        orderId: order.id 
+      });
       // Xác nhận Redis: xóa reserved/lock (không hoàn vé)
       for (const item of bookingData.items) {
         await this.redisService.confirmReservation(item.ticket_id, bookingData.userId, item.quantity);
@@ -277,7 +281,6 @@ export class BookingService {
       await queryRunner.release();
     }
   }
-
 
   async getBookingStatus(bookingId: string): Promise<any> {
     const booking = await this.redisService.get(`booking:${bookingId}`);
@@ -347,14 +350,4 @@ export class BookingService {
     return `ORD${timestamp}${random.toString().padStart(3, '0')}`;
   }
 
-  // private paymentProcessing(orderNumber: number, userId: number, dto): Promise<void> {
-  //   try {
-  //     const order = await this.ordersRepo.findOne({
-  //       where: { order_number: orderNumber },
-  //     });
-      
-  //   } catch () {
-      
-  //   } 
-  // }
 }

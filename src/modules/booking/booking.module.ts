@@ -13,6 +13,7 @@ import { Payments } from 'src/database/entities/Payments';
 import { ShowsRepository } from '../shows/shows.repository';
 import { ShowsModule } from '../shows/shows.module';
 import { BookingProcessor } from './booking.processor';
+import { NotificationsModule } from '../notifications/notifications.module';
 
 @Module({
   imports: [
@@ -20,6 +21,7 @@ import { BookingProcessor } from './booking.processor';
     RedisModule,
     RabbitmqModule,
     ShowsModule,
+    NotificationsModule,
   ],
   providers: [ShowsRepository, BookingService, BookingProcessor],
   controllers: [BookingController],

@@ -1,7 +1,6 @@
 import { Injectable, OnModuleInit, OnModuleDestroy, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { connect, ChannelModel, Channel } from 'amqplib';
-import { PAYMENT_METHOD, PAYMENT_STATUS } from '../enums/payment.enum';
 export interface BookingMessage {
   orderId: number;
   userId: number;
@@ -15,8 +14,6 @@ export interface BookingMessage {
   createdAt: string;
   expiresAt: string;
 }
-
-
 export interface BookingRequestMessage {
   bookingId: string;
   userId: number;
@@ -24,7 +21,13 @@ export interface BookingRequestMessage {
   dto: any;
   retryCount?: number;
 }
-
+export interface EmailNotificationMessage {
+  to: string;
+  subject: string;
+  template: string;
+  data: any;
+  retryCount?: number;
+}
 @Injectable()
 export class RabbitmqService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(RabbitmqService.name);
@@ -37,6 +40,11 @@ export class RabbitmqService implements OnModuleInit, OnModuleDestroy {
   private readonly bookingQueue = 'booking.queue';
   private readonly bookingRetryQueue = 'booking.queue.retry';
   private readonly bookingDeadLetterQueue = 'booking.queue.dlq';
+
+  private readonly emailQueue = 'notification.email.queue';
+  private readonly emailRetryQueue = 'notification.email.queue.retry';
+  private readonly emailDeadLetterQueue = 'notification.email.queue.dlq';
+
   private readonly url: string;
   private readonly prefetch: number;
   private readonly consumerCount: number;
@@ -96,6 +104,25 @@ export class RabbitmqService implements OnModuleInit, OnModuleDestroy {
     // Booking DLQ
     await this.channel.assertQueue(this.bookingDeadLetterQueue, { durable: true });
 
+
+    await this.channel.assertQueue(this.emailQueue, {
+      durable: true,
+      arguments: {
+        'x-dead-letter-exchange': '',
+        'x-dead-letter-routing-key': this.emailDeadLetterQueue,
+      },
+    });
+
+    await this.channel.assertQueue(this.emailRetryQueue, {
+      durable: true,
+      arguments: {
+        'x-dead-letter-exchange': '',
+        'x-dead-letter-routing-key': this.emailQueue,
+      },
+    });
+
+    await this.channel.assertQueue(this.emailDeadLetterQueue, { durable: true });
+
     await this.channel.prefetch(this.prefetch);
     this.logger.log(`🔧 RabbitMQ setup completed - Prefetch: ${this.prefetch}`);
   }
@@ -138,6 +165,27 @@ export class RabbitmqService implements OnModuleInit, OnModuleDestroy {
     this.logger.log(` Started ${this.consumerCount} consumers`);
   }
 
+  async consumeEmailNotification(handler: (msg: EmailNotificationMessage) => Promise<void>): Promise<void> {
+    if (!this.channel) throw new Error('Channel not initialized');
+
+    await this.channel.consume(
+      this.emailQueue,
+      async (raw) => {
+        if (!raw) return;
+        try {
+          const content = JSON.parse(raw.content.toString()) as EmailNotificationMessage;
+          await handler(content);
+          this.channel!.ack(raw);
+          this.logger.log(`✅ Email notification ${content.to} processed successfully`);
+        } catch (error) {
+          this.logger.error(`❌ Error processing message:`, error);
+          this.channel!.nack(raw, false, false);
+        }
+      },
+      { noAck: false }
+    );
+  }
+
 
   async publishToDeadLetter(message: BookingMessage | BookingRequestMessage, reason: string, type: 'payment' | 'booking' = 'payment'): Promise<void> {
     if (!this.channel) throw new Error('Channel not initialized');
@@ -149,7 +197,6 @@ export class RabbitmqService implements OnModuleInit, OnModuleDestroy {
       timestamp: new Date().toISOString(),
     };
   
-    // ✅ Chọn exchange và routing key dựa trên type
   
     await this.channel.publish(
       '',
@@ -164,7 +211,6 @@ export class RabbitmqService implements OnModuleInit, OnModuleDestroy {
     this.logger.log(`💀 Sent ${type} ${messageId} to dead letter queue: ${reason}`);
   }
   
-  // ✅ Thêm method riêng cho booking DLQ
   async publishBookingToDeadLetter(message: BookingRequestMessage, reason: string): Promise<void> {
     return this.publishToDeadLetter(message, reason, 'booking');
   }
@@ -188,6 +234,11 @@ export class RabbitmqService implements OnModuleInit, OnModuleDestroy {
     if (!this.channel) throw new Error('Channel not initialized');
     const ok = this.channel.publish('', this.bookingQueue, Buffer.from(JSON.stringify(msg)), { persistent: true });
     if (!ok) throw new Error('Booking queue backpressure');
+  }
+  async publishEmailNotification(msg: EmailNotificationMessage): Promise<void> {
+    if (!this.channel) throw new Error('Channel not initialized');
+    const ok = this.channel.publish('', this.emailQueue, Buffer.from(JSON.stringify(msg)), { persistent: true });
+    if (!ok) throw new Error('Email queue backpressure');
   }
 
   async requeueWithDelay(msg: BookingRequestMessage, delayMs: number) {
