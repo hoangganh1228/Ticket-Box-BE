@@ -7,6 +7,7 @@ import {
   Post,
   Put,
   Query,
+  UseGuards,
 } from '@nestjs/common';
 import { PermissionsService } from './permissions.service';
 import { PermissionRoute } from '../../common/decorators/permission.decorator';
@@ -15,19 +16,22 @@ import {
   PERMISSION_PATH,
 } from '../../common/constants/permission.constant';
 import { PaginationQueryDto } from '../../common/dto/pagination-query.dto';
+import { JwtAccessGuard } from '../auth/guards/jwt-access.guard';
+import { PermissionsGuard } from 'src/common/guards/permisson.guard';
 
 @Controller('permissions')
 export class PermissionsController {
   constructor(private readonly permissionsService: PermissionsService) {}
   @Get()
+  @UseGuards(JwtAccessGuard, PermissionsGuard)
   @PermissionRoute(
     PERMISSION_CODE.VIEW_ALL_PERMISSION,
     PERMISSION_PATH.PERMISSION,
     'GET',
     'View all permissions',
   )
-  getGroupedRoutes(@Query() pagination: PaginationQueryDto) {
-    return this.permissionsService.getGroupedRoutes(pagination);
+  getGroupedRoutes() {
+    return this.permissionsService.getGroupedRoutes();
   }
   @Put(':id')
   @PermissionRoute(

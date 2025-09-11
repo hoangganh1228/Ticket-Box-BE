@@ -6,12 +6,16 @@ import { EventRoles } from '../../database/entities/EventRoles';
 import { EventRoleRepository } from './event-role.repository';
 import { EventRolePermissionModule } from '../event-role-permission/event-role-permission.module';
 import { EventMembershipModule } from '../event-membership/event-membership.module';
+import { RolesModule } from '../roles/roles.module';
+import { UsersModule } from '../users/users.module';
 
 @Module({
   imports: [
     TypeOrmModule.forFeature([EventRoles]),
     EventRolePermissionModule,
     forwardRef(() => EventMembershipModule), 
+    RolesModule,
+    UsersModule
   ],
   controllers: [EventRoleController],
   providers: [EventRoleService, EventRoleRepository],

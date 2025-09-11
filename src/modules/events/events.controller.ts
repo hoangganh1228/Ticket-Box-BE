@@ -8,6 +8,10 @@ import { FileFieldsInterceptor } from '@nestjs/platform-express';
 import { CloudinaryService } from 'src/common/cloudinary/cloudinary.service';
 import { FileUploadService } from 'src/common/services/file-upload.service';
 import { UpdateEventDto } from './dto/update-event.dto';
+import { PermissionsGuard } from '../../common/guards/permisson.guard';
+import { PermissionRoute } from '../../common/decorators/permission.decorator';
+import { PERMISSION_CODE } from '../../common/constants/permission.constant';
+import { PermissionEventGuard } from 'src/common/guards/permissionEvent.guard';
 
 @Controller('events')
 export class EventsController {
@@ -18,6 +22,8 @@ export class EventsController {
 
   //danh sách event theo danh mục
   @Get('discovery/categories')
+  @UseGuards(JwtAccessGuard, PermissionsGuard)
+  @PermissionRoute(PERMISSION_CODE.LIST_ROLE, 'roles', 'get', 'Get list role')
   getEvents() {
     const fakeIp = '113.22.17.0';
     return this.eventsService.getEvents(fakeIp);
@@ -75,6 +81,7 @@ export class EventsController {
 
 
   @Patch(':id')
+  @UseGuards(JwtAccessGuard,PermissionEventGuard)
   @UseInterceptors(
     FileFieldsInterceptor([
       { name: 'thumbnail', maxCount: 1 },

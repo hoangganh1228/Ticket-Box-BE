@@ -1,10 +1,13 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Param,
   ParseIntPipe,
   Post,
+  Put,
+  Query,
   UseGuards,
 } from '@nestjs/common';
 import { RolesService } from './roles.service';
@@ -14,10 +17,18 @@ import { PERMISSION_CODE } from '../../common/constants/permission.constant';
 import { PermissionsGuard } from '../../common/guards/permisson.guard';
 import { JwtAccessGuard } from '../auth/guards/jwt-access.guard';
 import { CreateRoleDto } from './dto/create-role.dto';
+import { PaginationQueryDto } from '../../common/dto/pagination-query.dto';
 
 @Controller('roles')
 export class RolesController {
   constructor(private readonly rolesService: RolesService) {}
+
+  @Get()
+  @UseGuards(JwtAccessGuard, PermissionsGuard)
+  @PermissionRoute(PERMISSION_CODE.LIST_ROLE, 'roles', 'get', 'Get list role')
+  getAllRoles(@Query() pagination: PaginationQueryDto) {
+    return this.rolesService.getAllRoles(pagination);
+  }
 
   @Post(':id/permissions')
   @UseGuards(JwtAccessGuard, PermissionsGuard)
@@ -54,5 +65,25 @@ export class RolesController {
   )
   createRole(@Body() data: CreateRoleDto) {
     return this.rolesService.createRole(data);
+  }
+  @Put(':id')
+  @UseGuards(JwtAccessGuard, PermissionsGuard)
+  @PermissionRoute(PERMISSION_CODE.UPDATE_ROLE, 'roles', 'put', 'Update role')
+  updateRole(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() data: CreateRoleDto,
+  ) {
+    return this.rolesService.updateRole(id, data);
+  }
+  @Delete(':id')
+  @UseGuards(JwtAccessGuard, PermissionsGuard)
+  @PermissionRoute(
+    PERMISSION_CODE.UPDATE_ROLE,
+    'roles',
+    'delete',
+    'Delete role',
+  )
+  deleteRole(@Param('id', ParseIntPipe) id: number) {
+    return this.rolesService.deleteRole(id);
   }
 }

@@ -1,5 +1,4 @@
-// filepath: d:\work-space\base-project\project-base\src\modules\event-role-permission\event-role-permission.module.ts
-import { Module } from '@nestjs/common';
+import { forwardRef, Module } from '@nestjs/common';
 import { EventRolePermissionService } from './event-role-permission.service';
 import { EventRolePermissionController } from './event-role-permission.controller';
 import { TypeOrmModule } from '@nestjs/typeorm';
@@ -12,7 +11,7 @@ import { EventsModule } from '../events/events.module'; // Import EventsModule
   imports: [
     TypeOrmModule.forFeature([EventRolePermissions]),
     PermissionEventModule,
-    EventsModule,
+    forwardRef(() => EventsModule),
   ],
   controllers: [EventRolePermissionController],
   providers: [EventRolePermissionService, EventRolePermissionRepository],

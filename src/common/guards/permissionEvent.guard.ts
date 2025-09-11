@@ -12,7 +12,7 @@ import { JwtPayload } from 'src/modules/auth/types/jwt-payload';
 import { EventsService } from 'src/modules/events/events.service';
 
 @Injectable()
-export class PermissionsGuard implements CanActivate {
+export class PermissionEventGuard implements CanActivate {
   constructor(
     private readonly reflector: Reflector,
     private readonly eventRolePermissionService: EventRolePermissionService,

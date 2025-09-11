@@ -51,7 +51,6 @@ export class BaseRepository<T extends ObjectLiteral> {
   ) {
     const { page = 1, limit = 10 } = pagination;
     const skip = (page - 1) * limit;
-
     const [data, total] = await this.repository.findAndCount({
       ...options,
       skip,
@@ -66,5 +65,8 @@ export class BaseRepository<T extends ObjectLiteral> {
         totalPage: Math.ceil(total / limit),
       },
     };
+  }
+  async count(options?: FindManyOptions<T>): Promise<number> {
+    return this.repository.count(options);
   }
 }

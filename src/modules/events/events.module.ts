@@ -1,3 +1,4 @@
+import { RolesModule } from './../roles/roles.module';
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { EventsService } from './events.service';
@@ -12,13 +13,18 @@ import { PaymentEvent } from 'src/database/entities/PaymentEvent';
 import { PaymentEventRepository } from './repositories/payment-event.repository';
 import { CloudinaryModule } from 'src/common/cloudinary/cloudinary.module';
 import { FileUploadService } from 'src/common/services/file-upload.service';
+import { UsersModule } from '../users/users.module';
+import { EventRolePermissionModule } from '../event-role-permission/event-role-permission.module';
 
 
 @Module({
   imports: [
     TypeOrmModule.forFeature([Events, Settings, PaymentEvent]),
     CloudinaryModule,
-    CategoriesModule
+    CategoriesModule,
+    RolesModule,
+    UsersModule,
+    EventRolePermissionModule
   ],
   controllers: [EventsController],
   providers: [EventsRepository, SettingsRepository, PaymentEventRepository, EventsService, FileUploadService, EventRepository],
