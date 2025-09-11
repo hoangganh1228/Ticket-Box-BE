@@ -75,7 +75,6 @@ async function makeBookingRequest(userId) {
         timeout: CONFIG.REQUEST_TIMEOUT,
         headers: {
           'Content-Type': 'application/json',
-          'X-User-ID': userId.toString()
         }
       }
     );

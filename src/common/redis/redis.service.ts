@@ -424,7 +424,7 @@ export class RedisService implements OnModuleInit {
       local keys = redis.call('KEYS', pattern)
       local count = 0
       
-      for i, key in inpair(keys) do
+      for i, key in ipairs(keys) do
         local ttl = redis.call('TTL', key)
         if ttl < 0 then
           redis.call('DEL', key)
