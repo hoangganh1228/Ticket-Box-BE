@@ -121,7 +121,6 @@ async createBooking(userId: number, dto: CreateBookingDto, userEmail: string) {
       status: string;
     }>;
     for (const item of items) {
-      // Initialize inventory if not exists
       const inventoryExists = await this.redisService.exists(`ticket:${item.ticket_id}:available`);
       if (!inventoryExists) {
         const ticket = await this.ticketsRepo.findOne({ 
@@ -131,7 +130,6 @@ async createBooking(userId: number, dto: CreateBookingDto, userEmail: string) {
         if (!ticket) {
           throw new NotFoundException(`Ticket with ID ${item.ticket_id} not found`);
         }
-        // Key doesn't exist, safe to initialize from database
         await this.redisService.initializeTicketInventory(item.ticket_id, ticket.total_ticket);
       }
 

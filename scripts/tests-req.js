@@ -6,7 +6,7 @@ const path = require('path');
 const CONFIG = {
   BASE_URL: 'http://localhost:3000',
   ENDPOINT: '/events/7/booking',
-  TOTAL_REQUESTS: 200,
+  TOTAL_REQUESTS: 200,  // 1000
   CONCURRENT_REQUESTS: 200, // Giảm xuống 5
   REQUEST_TIMEOUT: 30000,
 };

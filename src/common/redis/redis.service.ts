@@ -304,17 +304,16 @@ export class RedisService implements OnModuleInit {
 
       const reservedKey = `ticket:${ticketId}:reserved:${userId}`;
       const reserved = await this.redis.get(reservedKey);
-      if(!reserved) {
+
+      // ZREM trước để đảm bảo chỉ khôi phục 1 lần
+      const removed = await this.redis.zrem('reservations:expiring', item);
+      await this.redis.del(`reservations:meta:${item}`);
+
+      if (removed === 1 && !reserved) {
         const availableKey = `ticket:${ticketId}:available`;
         await this.redis.incrby(availableKey, quantity);
-        
         restored += quantity;
-
-        await this.redis.zrem('reservations:expiring', item);
-        await this.redis.del(`reservations:meta:${item}`);
         this.logger.log(`🧾 Restored ${quantity} tickets for ticket ${ticketId} (user ${userId})`);
-      } else {
-
       }
     }
     return restored;
@@ -448,7 +447,7 @@ export class RedisService implements OnModuleInit {
 
   async initializeTicketInventory(ticketId: number, totalTickets: number): Promise<void> {
     const availableKey = `ticket:${ticketId}:available`;
-    await this.redis.set(availableKey, totalTickets);
+    await this.redis.set(availableKey, String(totalTickets), 'NX');
     this.logger.log(`🎫 Initialized inventory for ticket ${ticketId}: ${totalTickets} tickets`);
   }
 
