@@ -379,6 +379,8 @@ export class EventRepository extends BaseRepository<Events> {
       .innerJoinAndSelect('show.tickets', 'ticket')
       .where('event.id = :id', { id })
       .getOne();
+    
+    console.log('event', event);
 
     if (!event) {
       throw new HttpException('Event not found', HttpStatus.NOT_FOUND);

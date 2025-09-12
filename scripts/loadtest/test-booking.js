@@ -3,8 +3,8 @@ import { check, sleep } from "k6";
 import exec from "k6/execution";
 
 export const options = {
-  vus: 400, // số user ảo đồng thời
-  duration: "1m", // thời gian chạy test
+vus: 5000, // số user ảo đồng thời
+  duration: "3m", // thời gian chạy test
   thresholds: {
     http_req_failed: ["rate<0.05"], // <5% request fail
     http_req_duration: ["p(95)<2000"], // 95% req < 2s

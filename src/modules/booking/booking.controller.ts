@@ -22,6 +22,16 @@ export class BookingController {
     return this.bookingService.createBooking(userId, dto, userEmail);
   }
 
+  @Get('booking/:orderNumber/ttl')
+  async getBookingTTL(@Param('orderNumber') orderNumber: string) {
+    return this.bookingService.getBookingTTL(orderNumber);
+  }
+
+  @Get('booking/:orderNumber/status')
+  async checkBookingStatus(@Param('orderNumber') orderNumber: string) {
+    return this.bookingService.checkBookingStatus(orderNumber);
+  }
+
 
   // @Post('orders/:orderId/cancel')
   // async cancelBooking(

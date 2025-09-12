@@ -289,7 +289,7 @@ export class RedisService implements OnModuleInit {
   
   async processExpiredReservationsBatch(maxBatchSize: number = 100) {
     const now = Date.now();
-    const items = await this.redis.zrangebyscore('reservations:expiring', 0, now, 'LIMIT', 0, maxBatchSize);
+    const items = await this.redis.zrangebyscore('reservations:expiring', 0, now, 'LIMIT', 0, maxBatchSize);  // Returns at most maxBatchSize expired reservation IDs.
     let restored = 0;
     for(const item of items) {
       const meta = await this.redis.hgetall(`reservations:meta:${item}`);
@@ -309,6 +309,8 @@ export class RedisService implements OnModuleInit {
       const removed = await this.redis.zrem('reservations:expiring', item);
       await this.redis.del(`reservations:meta:${item}`);
 
+
+      // If the reservation was removed and there was no reservation, restore the tickets
       if (removed === 1 && !reserved) {
         const availableKey = `ticket:${ticketId}:available`;
         await this.redis.incrby(availableKey, quantity);
@@ -455,5 +457,15 @@ export class RedisService implements OnModuleInit {
     const availableKey = `ticket:${ticketId}:available`;
     const available = await this.redis.get(availableKey);
     return available ? parseInt(available) : 0;
+  }
+
+  async getTTL(key: string): Promise<number> {
+    try {
+      const ttl = await this.redis.ttl(key);
+      return ttl;
+    } catch (error) {
+      console.error('Redis TTL error:', error);
+      return -1;
+    }
   }
 }

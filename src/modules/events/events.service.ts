@@ -88,6 +88,7 @@ export class EventsService extends BaseService<Events> {
   }
 
   async getEventDetail(id: number): Promise<any> {
+    console.log('id', id);
     return this.eventRepository.getEventDetail(id);
   }
 

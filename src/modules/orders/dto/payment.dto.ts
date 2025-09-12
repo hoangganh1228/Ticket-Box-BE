@@ -3,11 +3,11 @@ import { PAYMENT_METHOD } from 'src/common/enums/payment.enum';
 
 export class ProcessPaymentDto {
   @IsString()
-  @IsIn(['vietcombank', 'bidv', 'viettinbank', 'agribank', 'techcombank'])
+  @IsIn(['vnpay', 'vietqr', 'shopeepay', 'zalopay', 'card'])
   provider: string;
 
   @IsString()
-  @IsEnum(PAYMENT_METHOD)
+  // @IsEnum(PAYMENT_METHOD)
   method: string;
 
   @IsString()

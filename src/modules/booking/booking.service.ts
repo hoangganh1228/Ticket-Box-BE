@@ -342,6 +342,79 @@ async createBooking(userId: number, dto: CreateBookingDto, userEmail: string) {
     }
   }
 
+  async getBookingTTL(orderNumber: string): Promise<{
+    orderNumber: string;
+    status: string;
+    expiresAt: string;
+    remainingSeconds: number;
+    remainingMinutes: number;
+    isExpired: boolean;
+  }> {
+    try {
+      // Lấy thông tin booking từ Redis
+      const bookingData = await this.redisService.get(`order:${orderNumber}`) as any;
+      
+      if (!bookingData) {
+        throw new NotFoundException('Booking not found or has expired');
+      }
+
+      // Lấy TTL từ Redis key
+      const ttl = await this.redisService.getTTL(`order:${orderNumber}`);
+      
+      if (ttl <= 0) {
+        throw new BadRequestException('Booking has expired');
+      }
+
+      return {
+        orderNumber,
+        status: bookingData.status,
+        expiresAt: bookingData.expiresAt,
+        remainingSeconds: ttl,
+        remainingMinutes: Math.ceil(ttl / 60),
+        isExpired: false
+      };
+    } catch (error) {
+      this.logger.error(`Error getting booking TTL for order ${orderNumber}:`, error);
+      throw error;
+    }
+  }
+
+  async checkBookingStatus(orderNumber: string) {
+    try {
+      const bookingData = await this.redisService.get(`order:${orderNumber}`) as any;
+      
+      if (!bookingData) {
+        return {
+          orderNumber,
+          status: 'EXPIRED',
+          isExpired: true,
+          remainingSeconds: 0,
+          remainingMinutes: 0
+        };
+      }
+
+      const ttl = await this.redisService.getTTL(`order:${orderNumber}`);
+      
+      return {
+        orderNumber,
+        status: bookingData.status,
+        expiresAt: bookingData.expiresAt,
+        remainingSeconds: Math.max(0, ttl),
+        remainingMinutes: Math.max(0, Math.ceil(ttl / 60)),
+        isExpired: ttl <= 0
+      };
+    } catch (error) {
+      this.logger.error(`Error checking booking status for order ${orderNumber}:`, error);
+      return {
+        orderNumber,
+        status: 'ERROR',
+        isExpired: true,
+        remainingSeconds: 0,
+        remainingMinutes: 0
+      };
+    }
+  }
+  
   private generateOrderNumber(): string {
     const timestamp = Date.now();
     const random = Math.floor(Math.random() * 1000);

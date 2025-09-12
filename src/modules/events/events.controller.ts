@@ -136,8 +136,9 @@ export class EventsController {
   }
 
   @Get('detail/:id')
-  getEventDetail(@Param('id') id: string) {
-    return this.eventsService.getEventDetail(+id);
+  getEventDetail(@Param('id') id: number) {
+    console.log('id', id);
+    return this.eventsService.getEventDetail(id);
   }
 
   @Get('event-suggestions/:id')
