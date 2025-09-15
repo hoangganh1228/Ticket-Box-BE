@@ -38,7 +38,28 @@ export class OrdersService {
       throw new BadRequestException(`Invalid booking status: ${order.status}`);
     }
     
-    // Process payment with mock bank
+    const pendingPayload = {
+      ...order,
+      status: ORDER_STATUS.PENDING,
+      paymentInfo: {
+        amount: order.final_amount,
+        currency: paymentDto.currency,
+        provider: paymentDto.provider,
+        method: paymentDto.method as PAYMENT_METHOD,
+        status: 'pending',
+      },
+    };
+
+    await this.redisService.set(cacheKey, pendingPayload, 300);
+
+    await this.rabbitmqService.publishBookingRequest({
+      bookingId: pendingPayload.bookingId,
+      userId: pendingPayload.userId,
+      eventId: pendingPayload.eventId,
+      dto: pendingPayload,
+      retryCount: 0,
+    });
+
     const bankRequest: BankPaymentRequest = {
       orderNumber: order.order_number,
       amount: order.final_amount,
@@ -49,59 +70,59 @@ export class OrdersService {
     };
 
     const bankResponse = await this.mockBankService.processPayment(bankRequest);
-    
-    // Update payment with bank response
+
+    const finalizePayload = {
+      ...pendingPayload,
+      status: bankResponse.success ? ORDER_STATUS.PAID : ORDER_STATUS.FAILED,
+      paidAt: bankResponse.success ? new Date().toISOString() : undefined,
+      paymentInfo: {
+        amount: bankRequest.amount,
+        currency: bankRequest.currency,
+        provider: bankRequest.provider,
+        method: bankRequest.method,
+        status: bankResponse.status,
+        transactionId: bankResponse.transactionId || '',
+        failureReason: bankResponse.failureReason || '',
+        bankReference: bankResponse.bankReference,
+        processingTime: bankResponse.processingTime,
+      },
+    };
+    await this.redisService.set(cacheKey, finalizePayload, 300);
+
+    await this.rabbitmqService.publishBookingRequest({
+      bookingId: finalizePayload.bookingId,
+      userId: finalizePayload.userId,
+      eventId: finalizePayload.eventId,
+      dto: finalizePayload,
+      retryCount: 0,
+    });
+
     if (bankResponse.success) {
-      const updated = {
-        ...order,
-        status: ORDER_STATUS.PAID,
-        paidAt: new Date().toISOString(),
-        paymentInfo: {
-          amount: bankRequest.amount,
-          currency: bankRequest.currency,
-          provider: bankRequest.provider,
-          method: bankRequest.method,
-          status: bankResponse.status,
-          transactionId: bankResponse.transactionId || '',
-          failureReason: bankResponse.failureReason || '',
-          bankReference: bankResponse.bankReference,
-          processingTime: bankResponse.processingTime,
-        },
-      };
-      await this.redisService.set(cacheKey, updated, 300);
-
-      // Publish để worker ghi DB
-      await this.rabbitmqService.publishBookingRequest({
-        bookingId: updated.bookingId,
-        userId: updated.userId,
-        eventId: updated.eventId,
-        dto: updated,
-        retryCount: 0,
+      this.notificationsGateway.notifyOrderPaid(finalizePayload.userId, {
+        orderNumber: finalizePayload.orderNumber,
+        bookingId: finalizePayload.bookingId
       });
 
-      this.notificationsGateway.notifyOrderPaid(updated.userId, { 
-        orderNumber: updated.orderNumber, 
-        bookingId: updated.bookingId 
-      });
-
-      if(updated.email) {
+      if (finalizePayload.email) {
         await this.rabbitmqService.publishEmailNotification({
-          to: updated.email,
-          subject: `Thanh toán thành công đơn ${updated.orderNumber}`,
+          to: finalizePayload.email,
+          subject: `Thanh toán thành công đơn ${finalizePayload.orderNumber}`,
           template: 'order-paid',
           data: {
-            orderNumber: updated.orderNumber,
-            bookingId: updated.bookingId,
-            amount: updated.amount,
-            currency: updated.currency,
-            method: updated.method,
-            status: updated.status,
-            paidAt: updated.paidAt,
+            orderNumber: finalizePayload.orderNumber,
+            bookingId: finalizePayload.bookingId,
+            amount: finalizePayload.amount,
+            currency: finalizePayload.currency,
+            method: finalizePayload.method,
+            status: finalizePayload.status,
+            paidAt: finalizePayload.paidAt,
           },
         });
       }
 
       this.logger.log(`📤 Published ORDER_CONFIRMED for ${orderNumber}`);
+    } else {
+      this.logger.warn(`💳 Payment failed for ${orderNumber}: ${bankResponse.failureReason || 'unknown reason'}`);
     }
 
     return {
@@ -124,6 +145,7 @@ export class OrdersService {
         processingTime: bankResponse.processingTime,
       },
     };
+
   }
 
   async getPaymentStatus(orderNumber: string) {
