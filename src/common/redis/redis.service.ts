@@ -30,47 +30,6 @@ export class RedisService implements OnModuleInit {
     }
   }
 
-  async get<T>(key: string): Promise<T | null> {
-    try {
-      const value = await this.redis.get(key);
-      return value ? JSON.parse(value) : null;
-    } catch (error) {
-      console.error('Redis get error:', error);
-      return null;
-    }
-  }
-
-  async set(key: string, value: any, ttl?: number): Promise<void> {
-    try {
-      const serializedValue = JSON.stringify(value);
-      if (ttl) {
-        await this.redis.setex(key, ttl, serializedValue);
-      } else {
-        await this.redis.set(key, serializedValue);
-      }
-    } catch (error) {
-      console.error('Redis set error:', error);
-    }
-  }
-
-  async del(key: string): Promise<void> {
-    try {
-      await this.redis.del(key);
-    } catch (error) {
-      console.error('Redis del error:', error);
-    }
-  }
-
-  async exists(key: string): Promise<boolean> {
-    try {
-      const result = await this.redis.exists(key);
-      return result === 1;
-    } catch (error) {
-      console.error('Redis exists error:', error);
-      return false;
-    }
-  }
-
   private readonly reserveTicketScript = `
     local ticketId = ARGV[1]
     local userId = ARGV[2]
@@ -160,13 +119,49 @@ export class RedisService implements OnModuleInit {
     }
   `
 
-  async reserveTickets(ticketId: number, userId: number, quantity: number, lockDuration: number = 300): Promise<{
-    status: 'SUCCESS' | 'OUT_OF_STOCK' | 'ALREADY_RESERVED' | 'LOCKED' | 'ERROR';
-    message: string;
-    reserved?: number;
-    available?: number;
-    expiresAt?: number;
-  }> {
+  async get<T>(key: string): Promise<T | null> {
+    try {
+      const value = await this.redis.get(key);
+      return value ? JSON.parse(value) : null;
+    } catch (error) {
+      console.error('Redis get error:', error);
+      return null;
+    }
+  }
+
+  async set(key: string, value: any, ttl?: number): Promise<void> {
+    try {
+      const serializedValue = JSON.stringify(value);
+      if (ttl) {
+        await this.redis.setex(key, ttl, serializedValue);
+      } else {
+        await this.redis.set(key, serializedValue);
+      }
+    } catch (error) {
+      console.error('Redis set error:', error);
+    }
+  }
+
+  async del(key: string): Promise<void> {
+    try {
+      await this.redis.del(key);
+    } catch (error) {
+      console.error('Redis del error:', error);
+    }
+  }
+
+  async exists(key: string): Promise<boolean> {
+    try {
+      const result = await this.redis.exists(key);
+      return result === 1;
+    } catch (error) {
+      console.error('Redis exists error:', error);
+      return false;
+    }
+  }
+  
+
+  async reserveTickets(ticketId: number, userId: number, quantity: number, lockDuration: number = 300) {
     try {
       
       const result = await this.redis.eval(
@@ -210,12 +205,7 @@ export class RedisService implements OnModuleInit {
     }
   }
 
-  async releaseReservedTickets(ticketId: number, userId: number, quantity: number): Promise<{
-    status: 'SUCCESS' | 'NOT_FOUND' | 'INSUFFICIENT' | 'ERROR';
-    message: string;
-    released?: number;
-    available?: number;
-  }> {
+  async releaseReservedTickets(ticketId: number, userId: number, quantity: number){
     try {
       const result = await this.redis.eval(
         this.releaseTicketScript,

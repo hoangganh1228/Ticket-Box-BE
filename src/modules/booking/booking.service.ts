@@ -5,7 +5,6 @@ import { Orders } from 'src/database/entities/Orders';
 import { OrderItems } from 'src/database/entities/OrderItems';
 import { Tickets } from 'src/database/entities/Tickets';
 import { RedisService } from 'src/common/redis/redis.service';
-import { RabbitmqService, BookingMessage } from 'src/common/rabbitmq/rabbitmq.service';
 import { ORDER_STATUS } from 'src/common/enums/order_status.enum';
 import { BookingItemDto, CreateBookingDto } from './dto/create-booking.dto';
 import * as crypto from 'crypto';
@@ -13,6 +12,9 @@ import { ShowsRepository } from '../shows/shows.repository';
 import { PAYMENT_METHOD, PAYMENT_STATUS } from 'src/common/enums/payment.enum';
 import { Payments } from 'src/database/entities/Payments';
 import { NotificationsGateway } from '../notifications/notifications.gateway';
+import { ReservationStatus } from 'src/common/enums/reservation_status';
+import { generateOrderNumber } from 'src/common/helpers/generate';
+import { handleReservationError } from 'src/common/utils/reservation.util';
 
 @Injectable()
 export class BookingService {
@@ -27,7 +29,6 @@ export class BookingService {
     private readonly ticketsRepo: Repository<Tickets>,
     private readonly showsRepo: ShowsRepository,
     private readonly redisService: RedisService,
-    private readonly rabbitmqService: RabbitmqService,
     private readonly dataSource: DataSource,
     private readonly notificationsGateway: NotificationsGateway
   ) {}
@@ -50,24 +51,13 @@ async createBooking(userId: number, dto: CreateBookingDto, userEmail: string) {
     try {
       // Step 1: Validate and check ticket availability using Lua script
       const reservationResult = await this.reserveTicketsForBooking(userId, dto.items);
-      
       if (reservationResult.status !== 'SUCCESS') {
-        // Throw appropriate exception based on error type
-        switch (reservationResult.status) {
-          case 'ALREADY_RESERVED':
-            throw new ConflictException(reservationResult.message);
-          case 'OUT_OF_STOCK':
-            throw new BadRequestException(reservationResult.message);
-          case 'LOCKED':
-            throw new ConflictException(reservationResult.message);
-          default:
-            throw new BadRequestException(reservationResult.message);
-        }
+        handleReservationError(reservationResult);
       }
 
       // Step 2: Generate booking ID and create booking record
       const bookingId = crypto.randomUUID();
-      const orderNumber = this.generateOrderNumber();
+      const orderNumber = generateOrderNumber();
 
       // Step 3: Create booking data for queue
       const bookingData = {
@@ -106,15 +96,7 @@ async createBooking(userId: number, dto: CreateBookingDto, userEmail: string) {
     }
   }
 
-  private async reserveTicketsForBooking(userId: number, items: BookingItemDto[]): Promise<{
-    status: 'SUCCESS' | 'OUT_OF_STOCK' | 'ALREADY_RESERVED' | 'LOCKED' | 'ERROR';
-    message: string;
-    reservations?: Array<{
-      ticketId: number;
-      quantity: number;
-      status: string;
-    }>;
-  }> {
+  private async reserveTicketsForBooking(userId: number, items: BookingItemDto[]){
     const reservations = [] as Array<{
       ticketId: number;
       quantity: number;
@@ -148,11 +130,8 @@ async createBooking(userId: number, dto: CreateBookingDto, userEmail: string) {
       });
 
       if (reservationResult.status !== 'SUCCESS') {
-        // Release previously reserved tickets
-        // await this.releaseReservedTickets(userId, items.slice(0, items.indexOf(item)));
-        
         return {
-          status: reservationResult.status,
+          status: reservationResult.status as ReservationStatus,
           message: `Failed to reserve ticket ${item.ticket_id}: ${reservationResult.message}`,
           reservations
         };
@@ -160,7 +139,7 @@ async createBooking(userId: number, dto: CreateBookingDto, userEmail: string) {
     }
 
     return {
-      status: 'SUCCESS',
+      status: ReservationStatus.SUCCESS,
       message: 'All tickets reserved successfully',
       reservations
     };
@@ -262,7 +241,8 @@ async createBooking(userId: number, dto: CreateBookingDto, userEmail: string) {
         bookingId: bookingData.bookingId, 
         orderId: order.id 
       });
-      // Xác nhận Redis: xóa reserved/lock (không hoàn vé)
+
+      // Confirm Redis: delete reserved/lock (no refund)
       for (const item of bookingData.items) {
         await this.redisService.confirmReservation(item.ticket_id, bookingData.userId, item.quantity);
       }   
@@ -415,10 +395,5 @@ async createBooking(userId: number, dto: CreateBookingDto, userEmail: string) {
     }
   }
   
-  private generateOrderNumber(): string {
-    const timestamp = Date.now();
-    const random = Math.floor(Math.random() * 1000);
-    return `ORD${timestamp}${random.toString().padStart(3, '0')}`;
-  }
 
 }
