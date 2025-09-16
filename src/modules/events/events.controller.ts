@@ -129,15 +129,11 @@ export class EventsController {
     @Query('limit') limit = '20',
   ) {
 
-    console.log('q',q);
-    
-
     return this.eventsService.searchEvents( { q, cate, page: parseInt(page), limit: parseInt(limit) } );
   }
 
   @Get('detail/:id')
   getEventDetail(@Param('id') id: number) {
-    console.log('id', id);
     return this.eventsService.getEventDetail(id);
   }
 
