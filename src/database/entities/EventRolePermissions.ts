@@ -19,6 +19,7 @@ export class EventRolePermissions extends BaseEntity {
   @ManyToOne(() => EventRoles, (user) => user.eventRolePermissions)
   @JoinColumn({ name: 'event_role_id' })
   eventRole: EventRoles;
+  @ManyToOne(() => Permissions, { eager: true })
   @JoinColumn({ name: 'permission_id' })
   permission: Permissions;
 }

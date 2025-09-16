@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { BaseRepository } from 'src/common/base/base.repository';
-import { Repository } from 'typeorm';
+import { In, Repository } from 'typeorm';
 import { Permissions } from '../../database/entities/Permissions';
 
 @Injectable()
@@ -21,6 +21,13 @@ export class PermissionRepo extends BaseRepository<Permissions> {
       .addSelect('ARRAY_AGG(permissions.display_name)', 'display_names')
       .groupBy('permissions.path')
       .getRawMany();
+  }
+  async findByIds(ids: number[]): Promise<Permissions[]> {
+    return await this.repository.find({
+      where: {
+        id: In(ids),
+      },
+    });
   }
 
 }

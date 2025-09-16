@@ -5,6 +5,8 @@ import { PERMISSION_KEY } from '../../common/decorators/permission.decorator';
 import { In, Like } from 'typeorm';
 import { PermissionMetadata } from '../../common/interfaces/permission.interface';
 import { PaginationQueryDto } from '../../common/dto/pagination-query.dto';
+import { responseCustomize } from '../../common/utils/responseCustomize';
+import { PERMISSION_PATH } from 'src/common/constants/permission.constant';
 
 @Injectable()
 export class PermissionsService implements OnModuleInit {
@@ -12,7 +14,7 @@ export class PermissionsService implements OnModuleInit {
     private readonly permissionRepo: PermissionRepo,
     private readonly reflector: Reflector,
     private readonly discoveryService: DiscoveryService,
-  ) {}
+  ) { }
   async onModuleInit() {
     const controllers = this.discoveryService.getControllers();
 
@@ -64,23 +66,9 @@ export class PermissionsService implements OnModuleInit {
       await this.permissionRepo.save(formattedPermissions);
     }
   }
-  async getGroupedRoutes(pagination: PaginationQueryDto) {
-    const { page, limit, order = 'ASC', sortBy = 'id', search } = pagination;
+  async getGroupedRoutes() {
 
-    const pageNumber = parseInt(String(page), 10);
-    const limitNumber = parseInt(String(limit), 10);
-
-    const whereConditions: any = {};
-    if (search) {
-      whereConditions.display_name = Like(`%${search}%`);
-    }
-
-    const [data, total] = await this.permissionRepo.findAndCount({
-      order: { [sortBy]: order, method: 'ASC' },
-      skip: (pageNumber - 1) * limitNumber,
-      take: limitNumber,
-      where: whereConditions,
-    });
+    const data = await this.permissionRepo.findAll()
 
     const groupedRoutes = data.reduce(
       (acc, { id, route_code, path, method, display_name }) => {
@@ -99,16 +87,7 @@ export class PermissionsService implements OnModuleInit {
       {},
     );
     const groupedRoutesObj = Object.values(groupedRoutes);
-
-    return {
-      data: groupedRoutesObj,
-      pagination: {
-        totalItems: total,
-        page: pageNumber,
-        limit: limitNumber,
-        totalPages: Math.ceil(total / limitNumber),
-      },
-    };
+    return groupedRoutesObj;
   }
   async updatePermissions(id: number, data: { display_name: string }) {
     const permission = await this.permissionRepo.findOne({ where: { id } });
@@ -117,5 +96,11 @@ export class PermissionsService implements OnModuleInit {
     }
     permission.display_name = data.display_name;
     return this.permissionRepo.save(permission);
+  }
+  async getEventPermissions() {
+    const data = await this.permissionRepo.findAll({
+      where: { path: PERMISSION_PATH.EVENT_PERMISSION },
+    });
+    return data;
   }
 }

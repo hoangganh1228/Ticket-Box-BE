@@ -7,6 +7,8 @@ import { EventRoles } from '../../database/entities/EventRoles';
 import { UpdateEventRoleDto } from './dto/update-event-role.dto';
 import { generateCode } from '../../common/helpers/generate';
 import { EventMembershipRepository } from '../event-membership/event-membership.repository';
+import { PermissionRepo } from '../permissions/permission.repo';
+import { CreateOrUpdatePermissionInRoleEventDTO } from './dto/create-or-update-permission-in-role-evemt';
 
 @Injectable()
 export class EventRoleService extends BaseService<EventRoles> {
@@ -14,6 +16,7 @@ export class EventRoleService extends BaseService<EventRoles> {
     private readonly eventRoleRepo: EventRoleRepository,
     private readonly eventRolePermissionRepo: EventRolePermissionRepository,
     private readonly eventMemberShipRepo: EventMembershipRepository,
+    private readonly permissionRepo: PermissionRepo
   ) {
     super(eventRoleRepo);
   }
@@ -60,7 +63,7 @@ export class EventRoleService extends BaseService<EventRoles> {
     return this.eventRoleRepo.update(id, updateEventRoleDto);
   }
 
-  async   findAllEventRole() {
+  async findAllEventRole() {
     const eventRoles = await this.eventRoleRepo.findAll({
       relations: ['eventRolePermissions'],
     });
@@ -90,5 +93,46 @@ export class EventRoleService extends BaseService<EventRoles> {
     await this.eventMemberShipRepo.deleteByEventRoleId(id);
 
     return this.eventRoleRepo.delete(id);
+  }
+  async getPermissionsOfEventRole(id: number) {
+    const eventRole = await this.eventRoleRepo.findOne({ where: { id } });
+    if (!eventRole) {
+      throw new Error(`Event role with id ${id} does not exist.`);
+    }
+    const eventRolePermissions = await this.eventRolePermissionRepo.findAll({
+      where: { event_role_id: id },
+      relations: ['permission'],
+    });
+    return eventRolePermissions.map((erp) => erp.permission);
+  }
+  async addOrUpdatePermissions(id: number, dto: CreateOrUpdatePermissionInRoleEventDTO) {
+    const { permissionIds } = dto;
+    const checkedPermissionIds =
+      await this.permissionRepo.findByIds(permissionIds);
+    if (checkedPermissionIds.length !== permissionIds.length) {
+      throw new Error('Some permission IDs do not exist');
+    }
+
+    const existingPermissionIds = (
+      await this.eventRolePermissionRepo.findAll({
+        where: { event_role_id: +id },
+      })
+    ).map((perm) => perm.permission_id);
+
+    // Determine permissions to insert
+    const insertPermissions = permissionIds.filter((id) => !existingPermissionIds.includes(id));
+    if (insertPermissions.length) {
+      await this.eventRolePermissionRepo.insertMany(
+        insertPermissions.map((permissionId) => ({
+          event_role_id: +id,
+          permission_id: permissionId,
+        })),
+      );
+    }
+
+    const deletePermissions = existingPermissionIds.filter((id) => !permissionIds.includes(id));
+    if (deletePermissions.length) {
+      await this.eventRolePermissionRepo.deleteByEventRoleIdAndPermissionId(+id, deletePermissions);
+    }
   }
 }
