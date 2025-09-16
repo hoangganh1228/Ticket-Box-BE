@@ -15,7 +15,7 @@ export const seedRoles = async (dataSource: DataSource) => {
   );
 
   if (duplicateIds) {
-    console.log('⚠️ Duplicate IDs found. Truncating table...');
+    console.log('Duplicate IDs found. Truncating table...');
     await roleRepository.clear();
   }
 

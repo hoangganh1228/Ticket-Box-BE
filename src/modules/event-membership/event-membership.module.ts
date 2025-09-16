@@ -7,13 +7,15 @@ import { EventMembershipRepository } from './event-membership.repository';
 import { EventsModule } from '../events/events.module';
 import { UsersModule } from '../users/users.module';
 import { EventRoleModule } from '../event-role/event-role.module';
+import { EventRolePermissionModule } from '../event-role-permission/event-role-permission.module';
 
 @Module({
   imports: [
     TypeOrmModule.forFeature([EventMemberships]),
-    EventsModule,
+    forwardRef(() => EventsModule),
     UsersModule,
-    forwardRef(() => EventRoleModule)
+    forwardRef(() => EventRoleModule),
+    forwardRef(() => EventRolePermissionModule),
   ],
   controllers: [EventMembershipController],
   providers: [EventMembershipService, EventMembershipRepository],

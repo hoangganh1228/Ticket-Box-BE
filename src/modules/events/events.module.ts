@@ -1,5 +1,5 @@
 import { RolesModule } from './../roles/roles.module';
-import { Module } from '@nestjs/common';
+import { forwardRef, Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { EventsService } from './events.service';
 import { EventsController } from './events.controller';
@@ -15,6 +15,7 @@ import { CloudinaryModule } from 'src/common/cloudinary/cloudinary.module';
 import { FileUploadService } from 'src/common/services/file-upload.service';
 import { UsersModule } from '../users/users.module';
 import { EventRolePermissionModule } from '../event-role-permission/event-role-permission.module';
+import { EventMembershipModule } from '../event-membership/event-membership.module';
 
 
 @Module({
@@ -24,7 +25,8 @@ import { EventRolePermissionModule } from '../event-role-permission/event-role-p
     CategoriesModule,
     RolesModule,
     UsersModule,
-    EventRolePermissionModule
+    forwardRef(() => EventRolePermissionModule),
+    forwardRef(() => EventMembershipModule),
   ],
   controllers: [EventsController],
   providers: [EventsRepository, SettingsRepository, PaymentEventRepository, EventsService, FileUploadService, EventRepository],

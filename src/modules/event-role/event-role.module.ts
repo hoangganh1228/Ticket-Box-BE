@@ -8,6 +8,7 @@ import { EventRolePermissionModule } from '../event-role-permission/event-role-p
 import { EventMembershipModule } from '../event-membership/event-membership.module';
 import { RolesModule } from '../roles/roles.module';
 import { UsersModule } from '../users/users.module';
+import { PermissionsModule } from '../permissions/permissions.module';
 
 @Module({
   imports: [
@@ -15,7 +16,8 @@ import { UsersModule } from '../users/users.module';
     EventRolePermissionModule,
     forwardRef(() => EventMembershipModule), 
     RolesModule,
-    UsersModule
+    UsersModule,
+    PermissionsModule
   ],
   controllers: [EventRoleController],
   providers: [EventRoleService, EventRoleRepository],

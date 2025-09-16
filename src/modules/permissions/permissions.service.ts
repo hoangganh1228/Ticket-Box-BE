@@ -6,6 +6,7 @@ import { In, Like } from 'typeorm';
 import { PermissionMetadata } from '../../common/interfaces/permission.interface';
 import { PaginationQueryDto } from '../../common/dto/pagination-query.dto';
 import { responseCustomize } from '../../common/utils/responseCustomize';
+import { PERMISSION_PATH } from 'src/common/constants/permission.constant';
 
 @Injectable()
 export class PermissionsService implements OnModuleInit {
@@ -95,5 +96,11 @@ export class PermissionsService implements OnModuleInit {
     }
     permission.display_name = data.display_name;
     return this.permissionRepo.save(permission);
+  }
+  async getEventPermissions() {
+    const data = await this.permissionRepo.findAll({
+      where: { path: PERMISSION_PATH.EVENT_PERMISSION },
+    });
+    return data;
   }
 }

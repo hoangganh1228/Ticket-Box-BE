@@ -7,10 +7,13 @@ export class BaseService<
   T extends ObjectLiteral,
   ID extends number | string = number,
 > {
-  constructor(protected readonly repo: BaseRepository<T>) {}
+  constructor(protected readonly repo: BaseRepository<T>) { }
 
   findAll(options?: FindManyOptions<T>) {
     return this.repo.findAll(options);
+  }
+  findOneOptions(options: FindOneOptions<T>) {
+    return this.repo.findOne(options);
   }
 
   async findById(id: ID, options?: Omit<FindOneOptions<T>, 'where'>) {

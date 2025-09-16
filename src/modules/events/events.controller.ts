@@ -10,7 +10,7 @@ import { FileUploadService } from 'src/common/services/file-upload.service';
 import { UpdateEventDto } from './dto/update-event.dto';
 import { PermissionsGuard } from '../../common/guards/permisson.guard';
 import { PermissionRoute } from '../../common/decorators/permission.decorator';
-import { PERMISSION_CODE } from '../../common/constants/permission.constant';
+import { PERMISSION_CODE, PERMISSION_PATH } from '../../common/constants/permission.constant';
 import { PermissionEventGuard } from 'src/common/guards/permissionEvent.guard';
 
 @Controller('events')
@@ -22,8 +22,6 @@ export class EventsController {
 
   //danh sách event theo danh mục
   @Get('discovery/categories')
-  @UseGuards(JwtAccessGuard, PermissionsGuard)
-  @PermissionRoute(PERMISSION_CODE.LIST_ROLE, 'roles', 'get', 'Get list role')
   getEvents() {
     const fakeIp = '113.22.17.0';
     return this.eventsService.getEvents(fakeIp);
@@ -43,12 +41,12 @@ export class EventsController {
   getPendingEvents() {
     return this.eventsService.getPendingEvents();
   }
-  
+
   @Get('/upcoming')
   getUpcomingEvents() {
     return this.eventsService.getUpcomingEvents();
   }
-  
+
   @Get('/past')
   getPastEvents() {
     return this.eventsService.getPastEvents();
@@ -63,6 +61,8 @@ export class EventsController {
       { name: 'org_thumbnail', maxCount: 1 },
     ]),
   )
+  @UseGuards(JwtAccessGuard, PermissionsGuard)
+  @PermissionRoute(PERMISSION_CODE.CREATE_EVENT, 'events', 'POST', 'Create event')
   async create(
     @Req() req: any,
     @Body() createEventDto: CreateEventDto,
@@ -72,16 +72,18 @@ export class EventsController {
       org_thumbnail: Express.Multer.File[]
     },
   ) {
-    
+
     const uploadedFiles = await this.fileUploadService.uploadEventFiles(files);
+    const user = req.user;
 
     Object.assign(createEventDto, uploadedFiles);
-    return this.eventsService.createWithOwner(1, createEventDto);
+    return this.eventsService.createWithOwner(user?.sub, createEventDto);
   }
 
 
   @Patch(':id')
-  @UseGuards(JwtAccessGuard,PermissionEventGuard)
+  @UseGuards(JwtAccessGuard, PermissionEventGuard)
+  @PermissionRoute(PERMISSION_CODE.UPDATE_EVENT, PERMISSION_PATH.EVENT_PERMISSION, 'PATCH', 'Update event')
   @UseInterceptors(
     FileFieldsInterceptor([
       { name: 'thumbnail', maxCount: 1 },
@@ -134,13 +136,15 @@ export class EventsController {
     @Query('limit') limit = '20',
   ) {
 
-    console.log('q',q);
-    
+    console.log('q', q);
 
-    return this.eventsService.searchEvents( { q, cate, page: parseInt(page), limit: parseInt(limit) } );
+
+    return this.eventsService.searchEvents({ q, cate, page: parseInt(page), limit: parseInt(limit) });
   }
 
   @Get('detail/:id')
+  @UseGuards(JwtAccessGuard, PermissionsGuard)
+  @PermissionRoute(PERMISSION_CODE.GET_EVENT_DETAIL, 'events', 'PATCH', 'Update event')
   getEventDetail(@Param('id') id: string) {
     return this.eventsService.getEventDetail(+id);
   }

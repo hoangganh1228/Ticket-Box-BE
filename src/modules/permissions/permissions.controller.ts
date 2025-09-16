@@ -21,7 +21,7 @@ import { PermissionsGuard } from 'src/common/guards/permisson.guard';
 
 @Controller('permissions')
 export class PermissionsController {
-  constructor(private readonly permissionsService: PermissionsService) {}
+  constructor(private readonly permissionsService: PermissionsService) { }
   @Get()
   @UseGuards(JwtAccessGuard, PermissionsGuard)
   @PermissionRoute(
@@ -32,6 +32,18 @@ export class PermissionsController {
   )
   getGroupedRoutes() {
     return this.permissionsService.getGroupedRoutes();
+  }
+  // get permision event
+  @Get('/event')
+  @UseGuards(JwtAccessGuard, PermissionsGuard)
+  @PermissionRoute(
+    PERMISSION_CODE.VIEW_ALL_PERMISSION_EVENT,
+    PERMISSION_PATH.PERMISSION,
+    'GET',
+    'View all permissions event',
+  )
+  getEventPermissions() {
+    return this.permissionsService.getEventPermissions();
   }
   @Put(':id')
   @PermissionRoute(

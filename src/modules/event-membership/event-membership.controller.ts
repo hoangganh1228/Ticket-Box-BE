@@ -7,6 +7,7 @@ import {
   Delete,
   Put,
   Query,
+  UseGuards,
 } from '@nestjs/common';
 import { EventMembershipService } from './event-membership.service';
 import { CreateEventMembershipDto } from './dto/create-event-membership.dto';
@@ -16,12 +17,14 @@ import {
   PERMISSION_CODE,
   PERMISSION_PATH,
 } from '../../common/constants/permission.constant';
+import { JwtAccessGuard } from '../auth/guards/jwt-access.guard';
+import { PermissionEventGuard } from 'src/common/guards/permissionEvent.guard';
 
 @Controller('/events/:eventId/memberships')
 export class EventMembershipController {
   constructor(
     private readonly eventMembershipService: EventMembershipService,
-  ) {}
+  ) { }
   /* get all members in event */
   @Get()
   @PermissionRoute(
@@ -45,6 +48,13 @@ export class EventMembershipController {
   }
   /* add member */
   @Post()
+  @UseGuards(JwtAccessGuard, PermissionEventGuard)
+  @PermissionRoute(
+    PERMISSION_CODE.INVITE_MEMBER_EVENT,
+    PERMISSION_PATH.EVENT_PERMISSION,
+    'POST',
+    'Invite member to event',
+  )
   create(
     @Param('eventId') eventId: string,
     @Body() createEventMembershipDto: CreateEventMembershipDto,

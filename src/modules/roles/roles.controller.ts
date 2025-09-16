@@ -21,7 +21,7 @@ import { PaginationQueryDto } from '../../common/dto/pagination-query.dto';
 
 @Controller('roles')
 export class RolesController {
-  constructor(private readonly rolesService: RolesService) {}
+  constructor(private readonly rolesService: RolesService) { }
 
   @Get()
   @UseGuards(JwtAccessGuard, PermissionsGuard)
@@ -78,7 +78,7 @@ export class RolesController {
   @Delete(':id')
   @UseGuards(JwtAccessGuard, PermissionsGuard)
   @PermissionRoute(
-    PERMISSION_CODE.UPDATE_ROLE,
+    PERMISSION_CODE.DELETE_ROLE,
     'roles',
     'delete',
     'Delete role',
