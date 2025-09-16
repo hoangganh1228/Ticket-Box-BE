@@ -1,7 +1,7 @@
 export enum PAYMENT_METHOD {
   CARD = 'card',
   EWALLET = 'ewallet',
-  BANK_TRANSFER = 'bank_transfer',
+  BANK_APP = 'bank_app',
   QR = 'qr',
 }
 
@@ -11,4 +11,5 @@ export enum PAYMENT_STATUS {
   FAILED = 'failed',
   CANCELLED = 'cancelled',
   REFUNDED = 'refunded',
+  COMPLETED = 'completed',
 }

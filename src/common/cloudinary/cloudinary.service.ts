@@ -41,4 +41,17 @@ export class CloudinaryService {
       });
     });
   }
+
+  async uploadFilePath(filePath: string): Promise<CloudinaryResponse> {
+    return new Promise((resolve, reject) => {
+      cloudinary.uploader.upload(
+        filePath,
+        { resource_type: 'image', folder: 'ticket-box' },
+        (error, result) => {
+          if (error) return reject(error);
+          resolve(result as CloudinaryResponse);
+        },
+      );
+    });
+  }
 }

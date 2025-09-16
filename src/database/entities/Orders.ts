@@ -3,13 +3,22 @@ import {
   Column,
   ManyToOne,
   JoinColumn,
+  OneToMany,
+  UpdateDateColumn,
+  CreateDateColumn,
 } from 'typeorm';
 import { Users } from './Users';
 import { Events } from './Events';
+import { ORDER_STATUS } from '../../common/enums/order_status.enum';
+import { Payments } from './Payments';
+import { OrderItems } from './OrderItems';
 import { BaseEntity } from '../../common/base/base.entity';
 
 @Entity('orders')
 export class Orders extends BaseEntity {
+
+  @Column({ length: 30, nullable: true })
+  order_number: string;
 
   @Column()
   user_id: number;
@@ -19,6 +28,18 @@ export class Orders extends BaseEntity {
 
   @Column({ length: 30, nullable: true })
   phone: string;
+
+  @Column({ type: 'enum', enum: ORDER_STATUS, default: ORDER_STATUS.PENDING })
+  status: ORDER_STATUS;
+
+  @Column({ type: 'decimal', precision: 12, scale: 2 })
+  total_amount: number;
+
+  @Column({ type: 'decimal', precision: 12, scale: 2, default: 0 })
+  discount_amount: number; // Giảm giá
+
+  @Column({ type: 'decimal', precision: 12, scale: 2 })
+  final_amount: number;
 
   @Column({ length: 255, nullable: true })
   email: string;
@@ -41,6 +62,12 @@ export class Orders extends BaseEntity {
   @Column({ length: 255, nullable: true })
   note: string;
 
+  @Column({ length: 255, nullable: true, unique: true })
+  idempotency_key: string;
+
+  @Column({ type: 'timestamp', nullable: true })
+  expires_at: Date;
+
   @ManyToOne(() => Users, (user) => user.orders)
   @JoinColumn({ name: 'user_id' })
   user: Users;
@@ -48,4 +75,11 @@ export class Orders extends BaseEntity {
   @ManyToOne(() => Events, (event) => event.orders)
   @JoinColumn({ name: 'event_id' })
   event: Events;
+
+  @OneToMany(() => OrderItems, (orderItem) => orderItem.order)
+  orderItems: OrderItems[];
+
+  @OneToMany(() => Payments, (payment) => payment.order)
+  payments: Payments[];
+
 }

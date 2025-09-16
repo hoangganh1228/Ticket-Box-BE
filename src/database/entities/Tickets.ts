@@ -3,8 +3,10 @@ import {
   Column,
   ManyToOne,
   JoinColumn,
+  OneToMany,
 } from 'typeorm';
 import { Shows } from './Shows';
+import { OrderItems } from './OrderItems';
 import { BaseEntity } from '../../common/base/base.entity';
 
 @Entity('tickets')
@@ -49,4 +51,8 @@ export class Tickets extends BaseEntity {
   @ManyToOne(() => Shows, (show) => show.tickets)
   @JoinColumn({ name: 'show_id' })
   show: Shows;
+  
+  @OneToMany(() => OrderItems, (orderItem) => orderItem.ticket)
+  orderItems: OrderItems[];
+
 }

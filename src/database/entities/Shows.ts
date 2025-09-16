@@ -7,6 +7,7 @@ import {
 } from 'typeorm';
 import { Events } from './Events';
 import { Tickets } from './Tickets';
+import { OrderItems } from './OrderItems';
 import { BaseEntity } from '../../common/base/base.entity';
 
 @Entity('shows')
@@ -26,4 +27,7 @@ export class Shows extends BaseEntity {
 
   @OneToMany(() => Tickets, (ticket) => ticket.show)
   tickets: Tickets[];
+
+  @OneToMany(() => OrderItems, (orderItem) => orderItem.show)
+  orderItems: OrderItems[];
 }

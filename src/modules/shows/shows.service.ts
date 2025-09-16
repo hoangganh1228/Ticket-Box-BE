@@ -5,12 +5,18 @@ import { ShowsRepository } from './shows.repository';
 import { Tickets } from 'src/database/entities/Tickets';
 import { CreateShowWithTicketsDto } from './dto/create-show.dto';
 import { validateShowTimes, validateTicketTimes, validateTicketQuantities } from 'src/common/utils/validateTime.util';
+import { RedisService } from 'src/common/redis/redis.service';
+import { TicketsRepository } from '../tickets/tickets.repository';
+import { EventsRepository } from '../events/repositories/events.repository';
 
 @Injectable()
 export class ShowsService {
   constructor(
     private readonly showsRepository: ShowsRepository,
-    private readonly dataSource: DataSource
+    private readonly eventsRepository: EventsRepository,
+    private readonly ticketRepository: TicketsRepository,
+    private readonly dataSource: DataSource,
+    private readonly redisService: RedisService,
   ) {}
   async create(eventId: number, showDtos: CreateShowWithTicketsDto[]) {
 
@@ -96,111 +102,81 @@ export class ShowsService {
     return this.showsRepository.findAllByEvent(eventId);
   }
 
-  async findOne(showId: number): Promise<Shows | null> {
+  async findOne(eventId: number, showId: number): Promise<Shows | null> {
+    
+    const event = await this.eventsRepository.findById(eventId);
+    if (!event) {
+      throw new NotFoundException(`Event with ID ${eventId} not found`);
+    }
+    const show = await this.showsRepository.findById(showId);
+    if (!show) {
+      throw new NotFoundException(`Show with ID ${showId} not found for event ${eventId}`);
+    }
     return this.showsRepository.findById(showId)
   }
 
   async findOneWithTickets(id: number): Promise<Shows | null> {
-    return this.showsRepository.findOne({
-      where: { id },
-      relations: ['tickets'],
-    });
+    return this.showsRepository.findOneById(id);
   }
 
   async delete(eventId: number, showId: number): Promise<void> {
-    const show = await this.findOne(showId);
+    const show = await this.findOne(eventId, showId);
     if (!show) {
       throw new NotFoundException(`Show with ID ${showId} not found for event ${eventId}`);
     }
     await this.showsRepository.delete(showId);
   }
 
-  private async processShowsAndTickets(
-    queryRunner: any, 
-    eventId: number, 
-    showDtos: CreateShowWithTicketsDto[]
-  ): Promise<Shows[]> {
-    const createdShows: Shows[] = [];
+  async deleteShow(eventId: number, showId: number): Promise<void> {
+    const show = await this.findOne(eventId, showId);
+    if (!show) {
+      throw new NotFoundException(`Show with ID ${showId} not found for event ${eventId}`);
+    }
+    
+    if (show.event_id !== eventId) {
+      throw new NotFoundException(`Show ${showId} does not belong to event ${eventId}`);
+    }
+    
+    // Xóa cache trước khi xóa
+    await this.redisService.delShows(showId);
+    
+    // Xóa inventory của tickets
+    if (show.tickets?.length) {
+      for (const ticket of show.tickets) {
+        await this.redisService.del(`ticket:${ticket.id}:available`);
+        await this.redisService.del(`ticket:${ticket.id}:reserved:*`);
+        await this.redisService.del(`ticket:${ticket.id}:confirmed:*`);
+      }
+    }
+    
+    await this.showsRepository.delete(showId);
+  }
 
-    for (const showDto of showDtos) {
-      validateShowTimes(showDto.start_time!, showDto.end_time!);
-      
-      const savedShow = await this.saveOrUpdateShow(queryRunner, eventId, showDto);
-      await this.processTicketsForShow(queryRunner, savedShow, showDto);
-      
-      createdShows.push(savedShow);
+  async deleteTicket(showId: number, ticketId: number): Promise<void> {
+    const ticket = await this.ticketRepository.findOne({ where: { id: ticketId } });
+    if (!ticket) {
+      throw new NotFoundException(`Ticket with ID ${ticketId} not found for show ${showId}`);
     }
 
-    return createdShows;
+    // Xóa inventory data
+    await this.redisService.del(`ticket:${ticketId}:available`);
+    await this.redisService.del(`ticket:${ticketId}:reserved:*`);
+    await this.redisService.del(`ticket:${ticketId}:confirmed:*`);
+    
+    await this.ticketRepository.delete(ticketId);
   }
 
-  private async saveOrUpdateShow(
-    queryRunner: any, 
-    eventId: number, 
-    showDto: CreateShowWithTicketsDto
-  ): Promise<Shows> {
-    if (showDto.id) {
-      await queryRunner.manager.update(Shows, showDto.id, {
-        time_start: showDto.start_time,
-        time_end: showDto.end_time,
-      });
-      return await queryRunner.manager.findOneOrFail(Shows, { where: { id: showDto.id } });
-    } else {
-      return await queryRunner.manager.save(Shows, {
-        event_id: eventId,
-        time_start: showDto.start_time,
-        time_end: showDto.end_time,
-      });
-    }
-  }
 
-  private async processTicketsForShow(
-    queryRunner: any, 
-    savedShow: Shows, 
-    showDto: CreateShowWithTicketsDto
-  ): Promise<void> {
-    if (!showDto.ticketTypes?.length) return;
 
-    for (const ticketDto of showDto.ticketTypes) {
-      validateTicketTimes(
-        showDto.start_time!, 
-        showDto.end_time!, 
-        ticketDto.start_time!, 
-        ticketDto.end_time!
-      );
+  // Method để release ticket
+  // async releaseTicket(ticketId: number, userId: number, quantity: number): Promise<void> {
+  //   return this.redisService.releaseTicket(ticketId, userId, quantity);
+  // }
 
-      await this.saveOrUpdateTicket(queryRunner, savedShow.id, ticketDto);
-    }
-  }
-
-  private async saveOrUpdateTicket(
-    queryRunner: any, 
-    showId: number, 
-    ticketDto: any
-  ): Promise<void> {
-    if (ticketDto.id) {
-      const { id: ticketId, ...ticketUpdateData } = ticketDto;
-      await queryRunner.manager.update(Tickets, ticketId, ticketUpdateData);
-    } else {
-      const slug = this.generateTicketSlug(ticketDto.name);
-      await queryRunner.manager.save(Tickets, {
-        ...ticketDto,
-        slug,
-        show_id: showId,
-      });
-    }
-  }
-
-  private generateTicketSlug(name: string): string {
-    const timestamp = Date.now();
-    return `${name.toLowerCase().replace(/[^a-z0-9]/g, '-')}-${timestamp}`;
-  }
-
-  private async getShowsWithTickets(shows: Shows[]): Promise<any[]> {
-    return await Promise.all(
-      shows.map(show => this.findOneWithTickets(show.id))
-    );
-  }
+  // // Method để confirm ticket
+  // async confirmTicket(ticketId: number, userId: number, quantity: number): Promise<void> {
+  //   return this.redisService.confirmTicket(ticketId, userId, quantity);
+  // }
 
   async getTicketsByShow(showId : number) : Promise<any> {
       return this.showsRepository.getTicketsByShow(showId);

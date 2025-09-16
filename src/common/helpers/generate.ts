@@ -6,3 +6,9 @@ export const generateCode = (displayName: string): string => {
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-|-$/g, '');
 };
+
+export const generateOrderNumber = (): string => {
+  const timestamp = Date.now();
+  const random = Math.floor(Math.random() * 1000);
+  return `ORD${timestamp}${random.toString().padStart(3, '0')}`;
+};

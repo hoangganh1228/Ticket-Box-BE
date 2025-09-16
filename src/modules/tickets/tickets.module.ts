@@ -9,6 +9,6 @@ import { Tickets } from 'src/database/entities/Tickets';
   imports: [TypeOrmModule.forFeature([Tickets])],
   controllers: [TicketsController],
   providers: [TicketsRepository, TicketsService],
-  exports: [TicketsService],
+  exports: [TicketsService, TicketsRepository],
 })
 export class TicketsModule {}

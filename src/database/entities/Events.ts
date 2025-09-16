@@ -14,6 +14,7 @@ import { Orders } from './Orders';
 import { Payments } from './Payments';
 import { EventMemberships } from './EventMemberships';
 import { ApprovalStatus } from '../../common/enums/event.enum';
+import { VENUE_TYPE } from '../../common/enums/venue_type.enum';
 import { BaseEntity } from '../../common/base/base.entity';
 
 @Entity('events')
@@ -73,6 +74,13 @@ export class Events extends BaseEntity {
   @Column({ length: 255, nullable: true })
   org_thumbnail: string;
 
+  @Column({ 
+    type: 'enum', 
+    enum: VENUE_TYPE, 
+    default: VENUE_TYPE.OUTDOOR 
+  })
+  venue_type: VENUE_TYPE;
+
   @Column({ type: 'boolean', default: false })
   is_special: boolean;
 
@@ -101,9 +109,6 @@ export class Events extends BaseEntity {
 
   @OneToMany(() => Orders, (order) => order.event)
   orders: Orders[];
-
-  @OneToMany(() => Payments, (payment) => payment.event)
-  payments: Payments[];
 
   @OneToMany(() => EventMemberships, (membership) => membership.event)
   eventMemberships: EventMemberships[];

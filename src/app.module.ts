@@ -25,14 +25,20 @@ import { ShowsModule } from './modules/shows/shows.module';
 import { TicketsModule } from './modules/tickets/tickets.module';
 import cloudinaryConfig from './config/cloudinary.config';
 import { CloudinaryModule } from './common/cloudinary/cloudinary.module';
+import redisConfig from './config/redis.config';
+
 import { UserRolePermissionModule } from './modules/user-role-permission/user-role-permission.module';
+import { BookingModule } from './modules/booking/booking.module';
+import { OrdersModule } from './modules/orders/orders.module';
+import { ScheduleModule } from '@nestjs/schedule';
+import { NotificationsModule } from './modules/notifications/notifications.module';
 
 @Module({
   imports: [
     ConfigModule.forRoot({
       isGlobal: true,
       envFilePath: ['.env'],
-      load: [cloudinaryConfig],
+      load: [cloudinaryConfig, redisConfig],
     }),
     DatabaseModule,
     UsersModule,
@@ -49,6 +55,10 @@ import { UserRolePermissionModule } from './modules/user-role-permission/user-ro
     TicketsModule,
     CloudinaryModule,
     UserRolePermissionModule,
+    BookingModule,
+    OrdersModule,
+    ScheduleModule.forRoot(),
+    NotificationsModule,
   ],
   controllers: [AppController],
   providers: [

@@ -16,6 +16,7 @@ import { CreateSettingDto } from './dto/create-setting.dto';
 import { CreatePaymentEventDto } from './dto/create-payment.dto';
 import { PaymentEventRepository } from './repositories/payment-event.repository';
 import { ApprovalStatus } from 'src/common/enums/event.enum';
+import { RedisService } from 'src/common/redis/redis.service';
 import { UpdateEventDto } from './dto/update-event.dto';
 
 @Injectable()
@@ -25,6 +26,7 @@ export class EventsService extends BaseService<Events> {
     private readonly eventsRepo: EventsRepository,
     private readonly settingRepo: SettingsRepository,
     private readonly paymentRepo: PaymentEventRepository,
+    private readonly redisService: RedisService, // Inject RedisService
   ) {
     super(eventRepository);
   }
@@ -86,6 +88,7 @@ export class EventsService extends BaseService<Events> {
   }
 
   async getEventDetail(id: number): Promise<any> {
+    console.log('id', id);
     return this.eventRepository.getEventDetail(id);
   }
 
@@ -108,14 +111,35 @@ export class EventsService extends BaseService<Events> {
 
   async publish(eventId: number) {
     const event = await this.eventsRepo.findById(eventId);
+    if(!event) throw new NotFoundException(`Event with id "${eventId}" not found`);
     if (!event) throw new NotFoundException(`Event with id "${eventId}" not found`);
     event.status = ApprovalStatus.PENDING;
     return this.eventsRepo.update(eventId, event);
   }
 
-  findOne(id: number) {
-    return this.eventsRepo.findById(id);
+  findAll() {
+    return super.findAll();
   }
+
+  async findOne(id: number) {
+    // Thử lấy từ cache trước
+    const cachedEvent = await this.redisService.getEvent(id);
+    if (cachedEvent) {
+      console.log('📦 Event loaded from cache');
+      return cachedEvent;
+    }
+
+    // Nếu không có trong cache, lấy từ database
+    const event = await this.eventsRepo.findById(id);
+    
+    // Lưu vào cache
+    await this.redisService.setEvent(id, event, 3600); // Cache 1 giờ
+    console.log('💾 Event saved to cache');
+    
+    return event;
+  }
+
+
 
   findBySlug(slug: string) {
     return this.eventsRepo.findBySlug(slug);
