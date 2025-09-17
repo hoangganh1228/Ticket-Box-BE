@@ -8,6 +8,8 @@ import { RedisService } from 'src/common/redis/redis.service';
 import { RabbitmqService } from 'src/common/rabbitmq/rabbitmq.service';
 import { ORDER_STATUS } from 'src/common/enums/order_status.enum';
 import { NotificationsGateway } from '../notifications/notifications.gateway';
+import { OrderByUserDto } from './dto/orderByUser.dto';
+import { EventRepository } from '../events/events.repo';
 
 @Injectable()
 export class OrdersService {
@@ -19,9 +21,10 @@ export class OrdersService {
     private readonly mockBankService: MockBankService,
     private readonly redisService: RedisService,
     private readonly rabbitmqService: RabbitmqService,
-    private readonly notificationsGateway: NotificationsGateway
+    private readonly notificationsGateway: NotificationsGateway,
+    private readonly eventREpo: EventRepository
 
-  ) {}
+  ) { }
 
   async getOrder(orderNumber: string) {
     const cached = await this.redisService.get<any>(`order:${orderNumber}`);
@@ -37,7 +40,7 @@ export class OrdersService {
     if (order.status !== 'RESERVED') {
       throw new BadRequestException(`Invalid booking status: ${order.status}`);
     }
-    
+
     // Process payment with mock bank
     const bankRequest: BankPaymentRequest = {
       orderNumber: order.order_number,
@@ -49,7 +52,7 @@ export class OrdersService {
     };
 
     const bankResponse = await this.mockBankService.processPayment(bankRequest);
-    
+
     // Update payment with bank response
     if (bankResponse.success) {
       const updated = {
@@ -79,12 +82,12 @@ export class OrdersService {
         retryCount: 0,
       });
 
-      this.notificationsGateway.notifyOrderPaid(updated.userId, { 
-        orderNumber: updated.orderNumber, 
-        bookingId: updated.bookingId 
+      this.notificationsGateway.notifyOrderPaid(updated.userId, {
+        orderNumber: updated.orderNumber,
+        bookingId: updated.bookingId
       });
 
-      if(updated.email) {
+      if (updated.email) {
         await this.rabbitmqService.publishEmailNotification({
           to: updated.email,
           subject: `Thanh toán thành công đơn ${updated.orderNumber}`,
@@ -134,7 +137,7 @@ export class OrdersService {
 
     // Get latest payment for this order
     const payments = await this.paymentsRepository.findByOrderId(order.id);
-    
+
     return {
       orderNumber: order.order_number,
       orderStatus: order.status,
@@ -151,5 +154,23 @@ export class OrdersService {
         updatedAt: payment.updated_at
       }))
     };
+  }
+  async getUserOrdersAndTicket(userId: number, query: OrderByUserDto) {
+    const { status, time } = query;
+    const statusMapping: Record<string, string[]> = {
+      success: ['paid', 'confirmed'],
+      processing: ['pending'],
+      cancelled: ['cancelled', 'expired', 'refunded', 'failed'],
+    };
+
+    const statusOrder: string | string[] = status === 'all' ? '' : statusMapping[status] || [];
+
+
+    const date = new Date().toISOString();
+    const compareTime = time === 'upcoming' ? '>' : time ? '<' : '';
+
+
+
+    return this.eventREpo.getMyTickets(1, statusOrder, compareTime, date);
   }
 }

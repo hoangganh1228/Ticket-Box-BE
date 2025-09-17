@@ -8,9 +8,10 @@ import { PaymentsRepository } from './payments.repository';
 import { Payments } from 'src/database/entities/Payments';
 import { MockBankService } from './mock-bank.service';
 import { NotificationsModule } from '../notifications/notifications.module';
+import { EventsModule } from '../events/events.module';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([Orders, Payments]), NotificationsModule],
+  imports: [TypeOrmModule.forFeature([Orders, Payments]), NotificationsModule, EventsModule],
   providers: [OrdersRepository, PaymentsRepository, OrdersService, MockBankService],
   controllers: [OrdersController],
   exports: [OrdersService, MockBankService]

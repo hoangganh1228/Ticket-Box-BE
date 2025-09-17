@@ -117,9 +117,6 @@ export class EventsService extends BaseService<Events> {
     return this.eventsRepo.update(eventId, event);
   }
 
-  findAll() {
-    return super.findAll();
-  }
 
   async findOne(id: number) {
     // Thử lấy từ cache trước

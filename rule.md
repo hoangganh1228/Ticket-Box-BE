@@ -117,3 +117,10 @@ POST /events/:eventId/members/:userId/change-role
 - viết api gán event_role vào user trong sự kiện
 - viết api lấy danh sách permission của user trong sự kiện
 - viết guard kiểm tra permission trong route có kèm event_id
+
+
+
+
+-----------------
+order(status) -> event -> show -> ticket(time) -> 
+sắp diễn ra endtime > now()

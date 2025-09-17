@@ -30,6 +30,6 @@ import { EventMembershipModule } from '../event-membership/event-membership.modu
   ],
   controllers: [EventsController],
   providers: [EventsRepository, SettingsRepository, PaymentEventRepository, EventsService, FileUploadService, EventRepository],
-  exports: [EventsService, EventsRepository]
+  exports: [EventsService, EventsRepository, EventRepository]
 })
 export class EventsModule { }

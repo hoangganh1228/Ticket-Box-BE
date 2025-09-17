@@ -314,10 +314,10 @@ export class EventRepository extends BaseRepository<Events> {
     };
   }
 
-  async searchEvents( params : { q?: string, cate?: string, page: number, limit: number, skip: number }  ): Promise<any> {
+  async searchEvents(params: { q?: string, cate?: string, page: number, limit: number, skip: number }): Promise<any> {
 
     const { q, cate, page, limit, skip } = params;
-    
+
     const qb = await this.eventRepo
       .createQueryBuilder('event')
       .innerJoin('event.category', 'category')
@@ -361,11 +361,11 @@ export class EventRepository extends BaseRepository<Events> {
       .skip(skip)
       .take(limit)
 
-      if(q) {
-        qb.where('LOWER(event.name) LIKE LOWER(:name)', { name: `%${q}%` });
-      } else if(cate) {
-        qb.where('category.slug = :slug', { slug: cate });
-      }
+    if (q) {
+      qb.where('LOWER(event.name) LIKE LOWER(:name)', { name: `%${q}%` });
+    } else if (cate) {
+      qb.where('category.slug = :slug', { slug: cate });
+    }
 
     return qb.getRawMany();
   }
@@ -379,8 +379,6 @@ export class EventRepository extends BaseRepository<Events> {
       .innerJoinAndSelect('show.tickets', 'ticket')
       .where('event.id = :id', { id })
       .getOne();
-    
-    console.log('event', event);
 
     if (!event) {
       throw new HttpException('Event not found', HttpStatus.NOT_FOUND);
@@ -390,9 +388,9 @@ export class EventRepository extends BaseRepository<Events> {
     const allTickets = event.shows.flatMap((s) => s.tickets);
     const cheapestTicket = allTickets.length
       ? allTickets.reduce(
-          (min, t) => (t.price < min.price ? t : min),
-          allTickets[0],
-        )
+        (min, t) => (t.price < min.price ? t : min),
+        allTickets[0],
+      )
       : null;
 
     // ---- Lấy bản ghi show gần nhất (full record) ----
@@ -400,10 +398,10 @@ export class EventRepository extends BaseRepository<Events> {
     const futureShows = event.shows.filter((s) => new Date(s.time_start) > now);
     const nearestShow = futureShows.length
       ? futureShows.reduce(
-          (nearest, s) =>
-            new Date(s.time_start) < new Date(nearest.time_start) ? s : nearest,
-          futureShows[0],
-        )
+        (nearest, s) =>
+          new Date(s.time_start) < new Date(nearest.time_start) ? s : nearest,
+        futureShows[0],
+      )
       : null;
 
     return {
@@ -412,6 +410,35 @@ export class EventRepository extends BaseRepository<Events> {
       isFree: cheapestTicket?.is_free,
       endTime: nearestShow?.time_start,
     };
+  }
+
+  // get my-ticket
+  async getMyTickets(userId: number, status: any, compareTime: string, date: string): Promise<any> {
+    
+    const queryBuilder = this.eventRepo.createQueryBuilder('event')
+      .innerJoinAndSelect('event.shows', 'shows')
+      .innerJoinAndSelect('s.tickets', 't')
+      .innerJoin('orders', 'o', 'o.event_id = event.id')
+      .where('o.user_id = :userId', { userId });
+
+    if (status && status !== 'all') {
+      if (Array.isArray(status)) {
+        queryBuilder.andWhere('o.status IN (:...status)', { status });
+      } else {
+        queryBuilder.andWhere('o.status = :status', { status });
+      }
+    }
+
+    if (compareTime) {
+      queryBuilder.andWhere(`shows.time_end ${compareTime} :date`, { date });
+    }
+
+    queryBuilder.select([
+      'event', 's'
+    ]);
+
+    const events = await queryBuilder.getRawMany();
+    return events;
   }
 
   //api gợi í event trong trang detail
