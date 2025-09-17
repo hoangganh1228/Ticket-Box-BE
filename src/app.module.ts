@@ -34,13 +34,15 @@ import { ScheduleModule } from '@nestjs/schedule';
 import { NotificationsModule } from './modules/notifications/notifications.module';
 import securityConfig from './config/security.config';
 import { SecurityModule } from './modules/security/security.module';
+import { PaymentsGatewayModule } from './modules/payments-gateway/payments-gateway.module';
+import paymentsConfig from './config/payments.config';
 
 @Module({
   imports: [
     ConfigModule.forRoot({
       isGlobal: true,
       envFilePath: ['.env'],
-      load: [cloudinaryConfig, redisConfig, securityConfig],
+      load: [cloudinaryConfig, redisConfig, securityConfig, paymentsConfig],
     }),
     DatabaseModule,
     UsersModule,
@@ -62,6 +64,7 @@ import { SecurityModule } from './modules/security/security.module';
     ScheduleModule.forRoot(),
     NotificationsModule,
     SecurityModule,
+    PaymentsGatewayModule,
   ],
   controllers: [AppController],
   providers: [

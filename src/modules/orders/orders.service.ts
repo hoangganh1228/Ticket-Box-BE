@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException, Logger, BadRequestException } from '@nestjs/common';
+import { Injectable, NotFoundException, Logger, BadRequestException, forwardRef, Inject } from '@nestjs/common';
 import { OrdersRepository } from './orders.repository';
 import { ProcessPaymentDto } from './dto/payment.dto';
 import { PaymentsRepository } from './payments.repository';
@@ -11,8 +11,8 @@ import { NotificationsGateway } from '../notifications/notifications.gateway';
 import { DataSource } from 'typeorm';
 import { Orders } from 'src/database/entities/Orders';
 import { Payments } from 'src/database/entities/Payments';
-import { OrderItems } from 'src/database/entities/OrderItems';
 import { Tickets } from 'src/database/entities/Tickets';
+import { PaymentsGatewayService } from '../payments-gateway/payments-gateway.service';
 
 @Injectable()
 export class OrdersService {
@@ -25,7 +25,9 @@ export class OrdersService {
     private readonly redisService: RedisService,
     private readonly rabbitmqService: RabbitmqService,
     private readonly notificationsGateway: NotificationsGateway,
-    private readonly dataSource: DataSource
+    private readonly dataSource: DataSource,
+    @Inject(forwardRef(() => PaymentsGatewayService))
+    private readonly paymentsGatewayService: PaymentsGatewayService
 
   ) {}
 
@@ -68,91 +70,94 @@ export class OrdersService {
       retryCount: 0,
     });
 
-    await this.waitForOrderCreated(orderNumber, 15000);
+    // await this.waitForOrderCreated(orderNumber, 15000);
     
-    const bankRequest: BankPaymentRequest = {
-      orderNumber: order.order_number,
-      amount: order.final_amount,
-      currency: paymentDto.currency,
-      provider: paymentDto.provider,
-      method: paymentDto.method as PAYMENT_METHOD,
-      userId
-    };
+    // const bankRequest: BankPaymentRequest = {
+    //   orderNumber: order.order_number,
+    //   amount: order.final_amount,
+    //   currency: paymentDto.currency,
+    //   provider: paymentDto.provider,
+    //   method: paymentDto.method as PAYMENT_METHOD,
+    //   userId
+    // };
 
-    const bankResponse = await this.mockBankService.processPayment(bankRequest);
+    // const bankResponse = await this.mockBankService.processPayment(bankRequest);
 
-    const finalizePayload = {
-      ...pendingPayload,
-      status: bankResponse.success ? ORDER_STATUS.PAID : ORDER_STATUS.FAILED,
-      paidAt: bankResponse.success ? new Date().toISOString() : undefined,
-      paymentInfo: {
-        amount: bankRequest.amount,
-        currency: bankRequest.currency,
-        provider: bankRequest.provider,
-        method: bankRequest.method,
-        status: bankResponse.status,
-        transactionId: bankResponse.transactionId || '',
-        failureReason: bankResponse.failureReason || '',
-        bankReference: bankResponse.bankReference,
-        processingTime: bankResponse.processingTime,
-      },
-    };
-    // await this.redisService.set(cacheKey, finalizePayload, 300);
-
-    await this.processPaymentDirectly(finalizePayload, finalizePayload.items);
-
-    if (bankResponse.success) {
-      this.notificationsGateway.notifyOrderPaid(finalizePayload.userId, {
-        orderNumber: finalizePayload.orderNumber,
-        bookingId: finalizePayload.bookingId
+    if ((paymentDto.provider || '').toLowerCase() === 'momo') {
+      const createRes = await this.paymentsGatewayService.createMomo({
+        orderNumber: order.order_number || orderNumber,
+        amount: order.final_amount || order.finalAmount,
+        description: `Thanh toán đơn ${orderNumber}`,
+        userId,
+        ipAddress: undefined,
       });
 
-
-      if (finalizePayload.email) {
-        await this.rabbitmqService.publishEmailNotification({
-          to: finalizePayload.email,
-          subject: `Thanh toán thành công đơn ${finalizePayload.orderNumber}`,
-          template: 'order-paid',
-          data: {
-            orderNumber: finalizePayload.orderNumber,
-            bookingId: finalizePayload.bookingId,
-            amount: finalizePayload.amount,
-            currency: finalizePayload.currency,
-            method: finalizePayload.method,
-            status: finalizePayload.status,
-            paidAt: finalizePayload.paidAt,
-          },
-        });
+      console.log('createRes', createRes);
+  
+      if (!createRes?.payUrl) {
+        this.logger.warn(`MoMo createPayment failed for ${orderNumber}`, createRes?.raw);
+        throw new BadRequestException('Không tạo được giao dịch MoMo');
       }
+  
+      return {
+        provider: 'momo',
+        redirectUrl: createRes.payUrl,
+        deeplink: createRes.deeplink,
+        orderNumber,
+      };
 
-      this.logger.log(`📤 Published ORDER_CONFIRMED for ${orderNumber}`);
-    } else {
-      this.logger.warn(`💳 Payment failed for ${orderNumber}: ${bankResponse.failureReason || 'unknown reason'}`);
-    }
+    // if (bankResponse.success) {
+    //   this.notificationsGateway.notifyOrderPaid(finalizePayload.userId, {
+    //     orderNumber: finalizePayload.orderNumber,
+    //     bookingId: finalizePayload.bookingId
+    //   });
 
-    return {
-      payment: {
-        orderNumber: order.order_number,
-        amount: bankRequest.amount,
-        currency: bankRequest.currency,
-        provider: bankRequest.provider,
-        method: bankRequest.method,
-        status: bankResponse.status,
-        transactionId: bankResponse.transactionId,
-        failureReason: bankResponse.failureReason,
-      },
-      bankResponse: {
-        success: bankResponse.success,
-        transactionId: bankResponse.transactionId,
-        status: bankResponse.status,
-        failureReason: bankResponse.failureReason,
-        bankReference: bankResponse.bankReference,
-        processingTime: bankResponse.processingTime,
-      },
-    };
+
+    //   if (finalizePayload.email) {
+    //     await this.rabbitmqService.publishEmailNotification({
+    //       to: finalizePayload.email,
+    //       subject: `Thanh toán thành công đơn ${finalizePayload.orderNumber}`,
+    //       template: 'order-paid',
+    //       data: {
+    //         orderNumber: finalizePayload.orderNumber,
+    //         bookingId: finalizePayload.bookingId,
+    //         amount: finalizePayload.amount,
+    //         currency: finalizePayload.currency,
+    //         method: finalizePayload.method,
+    //         status: finalizePayload.status,
+    //         paidAt: finalizePayload.paidAt,
+    //       },
+    //     });
+    //   }
+
+    //   this.logger.log(`📤 Published ORDER_CONFIRMED for ${orderNumber}`);
+    // } else {
+    //   this.logger.warn(`💳 Payment failed for ${orderNumber}: ${bankResponse.failureReason || 'unknown reason'}`);
+    // }
+
+    // return {
+    //   payment: {
+    //     orderNumber: order.order_number,
+    //     amount: bankRequest.amount,
+    //     currency: bankRequest.currency,
+    //     provider: bankRequest.provider,
+    //     method: bankRequest.method,
+    //     status: bankResponse.status,
+    //     transactionId: bankResponse.transactionId,
+    //     failureReason: bankResponse.failureReason,
+    //   },
+    //   bankResponse: {
+    //     success: bankResponse.success,
+    //     transactionId: bankResponse.transactionId,
+    //     status: bankResponse.status,
+    //     failureReason: bankResponse.failureReason,
+    //     bankReference: bankResponse.bankReference,
+    //     processingTime: bankResponse.processingTime,
+    //   },
+    // };
 
   }
-
+  }
   private async waitForOrderCreated(orderNumber: string, timeoutMs: number): Promise<void> {
     const startTime = Date.now();
     
@@ -170,7 +175,7 @@ export class OrdersService {
   }
 
 
-  private async processPaymentDirectly(payload: any, items: any[]) {
+  async processPaymentDirectly(payload: any, items: any[]) {
     const queryRunner = this.dataSource.createQueryRunner();
     try {
         await queryRunner.connect();
