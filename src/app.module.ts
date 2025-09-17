@@ -32,13 +32,15 @@ import { BookingModule } from './modules/booking/booking.module';
 import { OrdersModule } from './modules/orders/orders.module';
 import { ScheduleModule } from '@nestjs/schedule';
 import { NotificationsModule } from './modules/notifications/notifications.module';
+import securityConfig from './config/security.config';
+import { SecurityModule } from './modules/security/security.module';
 
 @Module({
   imports: [
     ConfigModule.forRoot({
       isGlobal: true,
       envFilePath: ['.env'],
-      load: [cloudinaryConfig, redisConfig],
+      load: [cloudinaryConfig, redisConfig, securityConfig],
     }),
     DatabaseModule,
     UsersModule,
@@ -59,6 +61,7 @@ import { NotificationsModule } from './modules/notifications/notifications.modul
     OrdersModule,
     ScheduleModule.forRoot(),
     NotificationsModule,
+    SecurityModule,
   ],
   controllers: [AppController],
   providers: [

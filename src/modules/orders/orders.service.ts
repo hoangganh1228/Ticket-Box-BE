@@ -56,6 +56,8 @@ export class OrdersService {
       },
     };
 
+    // console.log('pendingPayload', pendingPayload);
+
     // await this.redisService.set(cacheKey, pendingPayload, 300);
 
     await this.rabbitmqService.publishBookingRequest({
@@ -66,8 +68,8 @@ export class OrdersService {
       retryCount: 0,
     });
 
-    await this.waitForOrderCreated(orderNumber, 10000);
-
+    await this.waitForOrderCreated(orderNumber, 15000);
+    
     const bankRequest: BankPaymentRequest = {
       orderNumber: order.order_number,
       amount: order.final_amount,
@@ -165,60 +167,53 @@ export class OrdersService {
     }
     
     throw new Error(`Order ${orderNumber} not created within ${timeoutMs}ms`);
-}
+  }
 
 
   private async processPaymentDirectly(payload: any, items: any[]) {
     const queryRunner = this.dataSource.createQueryRunner();
-    
     try {
         await queryRunner.connect();
         await queryRunner.startTransaction();
 
-        // 1. Tìm order trong DB
         const order = await queryRunner.manager.findOne(Orders, {
-            where: { order_number: payload.orderNumber }
+          where: { order_number: payload.orderNumber }
         });
-
         if (!order) {
-            throw new Error(`Order ${payload.orderNumber} not found in database`);
+          throw new Error(`Order ${payload.orderNumber} not found in database`);
         }
 
-        // 2. Cập nhật order status
         await queryRunner.manager.update(Orders, 
-            { id: order.id },
-            {
-              status: payload.status,
-              // paid_at: payload.paidAt,
-              updated_at: new Date()
-            }
+          { id: order.id },
+          {
+            status: payload.status,
+            updated_at: new Date()
+          }
         );
 
-        const payment = queryRunner.manager.create(Payments, {
-            user_id: payload.userId,
-            order_id: order.id,
-            amount: payload.paymentInfo.amount,
-            currency: payload.paymentInfo.currency,
-            provider: payload.paymentInfo.provider,
-            method: payload.paymentInfo.method,
-            status: payload.paymentInfo.status,
-            transaction_id: payload.paymentInfo.transactionId,
-            failure_msg: payload.paymentInfo.failureReason,
-            bank_reference: payload.paymentInfo.bankReference,
-            processing_time: payload.paymentInfo.processingTime,
-            created_at: new Date(),
-            updated_at: new Date(),
+        const payment = await queryRunner.manager.findOne(Payments, {
+          where: { order_id: order.id }
         });
-        
-        await queryRunner.manager.save(payment);
 
+        if (payment) {
+          await queryRunner.manager.update(Payments,
+            { id: payment.id },
+            {
+              status: payload.paymentInfo.status,
+              transaction_id: payload.paymentInfo.transactionId,
+              failure_msg: payload.paymentInfo.failureReason,
+              // bank_reference: payload.paymentInfo.bankReference,
+              // processing_time: payload.paymentInfo.processingTime,
+              updated_at: new Date(),
+            }
+          );
+        }
         // 4. Xử lý theo kết quả thanh toán
         if (payload.status === ORDER_STATUS.PAID) {
-            // ✅ THÀNH CÔNG: Tạo order_items và cập nhật ticket inventory
-            await this.handleSuccessfulPayment(queryRunner, order.id, items);
+          await this.handleSuccessfulPayment(queryRunner, order.id, payload.userId, items);
+          await this.redisService.del(`order:${payload.orderNumber}`);
         } else {
-            // ❌ THẤT BẠI: Release tickets về Redis
-            await this.handleFailedPayment(payload.userId, items);
+          await this.handleFailedPayment(payload.userId, items);
         }
 
         await queryRunner.commitTransaction();
@@ -233,64 +228,56 @@ export class OrdersService {
     }
   }
 
-  private async handleSuccessfulPayment(queryRunner: any, orderId: number, items: any[]): Promise<void> {
+  private async handleSuccessfulPayment(queryRunner: any, orderId: number, userId: number, items: any[]): Promise<void> {
+    console.log('items', items);
     for (const item of items) {
-        const total_price = item.unit_price * item.quantity;
-        await queryRunner.manager.save(OrderItems, {
-            order_id: orderId,
-            ticket_id: item.ticket_id,
-            show_id: item.show_id,
-            quantity: item.quantity,
-            unit_price: item.unit_price,
-            total_price: total_price,
-            discount_amount: item.discount_amount || 0,
-            special_requests: item.special_requests || '',
-            created_at: new Date(),
-            updated_at: new Date(),
-        });
+      const res = await queryRunner.manager
+        .createQueryBuilder()
+        .update(Tickets)
+        .set({ total_ticket: () => `total_ticket - ${item.quantity}` })
+        .where('id = :id AND total_ticket >= :qty', { 
+            id: item.ticket_id, 
+            qty: item.quantity 
+        })
+        .execute();
 
-        // 2. Cập nhật ticket inventory (giảm số lượng vé)
-        const res = await queryRunner.manager
-            .createQueryBuilder()
-            .update(Tickets)
-            .set({ total_ticket: () => `total_ticket - ${item.quantity}` })
-            .where('id = :id AND total_ticket >= :qty', { 
-                id: item.ticket_id, 
-                qty: item.quantity 
-            })
-            .execute();
-
-        if (res.affected === 0) {
-            throw new Error(`Not enough ticket quantity for ticket ${item.ticket_id}`);
-        }
-
-        // 3. Confirm reservation trong Redis (xóa reserved tickets)
-        await this.redisService.confirmReservation(
-            item.ticket_id, 
-            items[0].user_id, // hoặc lấy từ payload
-            item.quantity
-        );
+      if (res.affected === 0) {
+        throw new Error(`Not enough ticket quantity for ticket ${item.ticket_id}`);
+      }
+      await this.redisService.confirmReservation(
+        item.ticket_id, 
+        userId, // hoặc lấy từ payload
+        item.quantity
+      );
     }
-
-    this.logger.log(`✅ Order items created and tickets confirmed for order ${orderId}`);
+  
+    this.logger.log(`✅ Tickets confirmed and inventory updated for order ${orderId}`);
   }
 
   private async handleFailedPayment(userId: number, items: any[]): Promise<void> {
     // Release reserved tickets về Redis
     for (const item of items) {
-        try {
-            await this.redisService.releaseReservedTickets(
-                item.ticket_id,
-                userId,
-                item.quantity
-            );
-            this.logger.log(`�� Released ${item.quantity} tickets for user ${userId}, ticket ${item.ticket_id}`);
-        } catch (error) {
-            this.logger.error(`❌ Error releasing tickets:`, error);
-        }
+      try {
+        await this.redisService.releaseReservedTickets(
+            item.ticket_id,
+            userId,
+            item.quantity
+        );
+        this.logger.log(`�� Released ${item.quantity} tickets for user ${userId}, ticket ${item.ticket_id}`);
+      } catch (error) {
+        this.logger.error(`❌ Error releasing tickets:`, error);
+      }
     }
 
     this.logger.log(`🔄 All reserved tickets released for failed payment`);
+  }
+
+  async cancelOrder(orderNumber: string) {
+    const order = await this.ordersRepository.findByOrderNumber(orderNumber);
+    if (!order) {
+      throw new NotFoundException('Order not found');
+    }
+    await this.redisService.del(`order:${orderNumber}`);
   }
 
   async getPaymentStatus(orderNumber: string) {

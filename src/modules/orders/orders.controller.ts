@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Post, Req } from '@nestjs/common';
+import { Body, Controller, Get, Param, Patch, Post, Req } from '@nestjs/common';
 import { OrdersService } from './orders.service';
 import { ProcessPaymentDto } from './dto/payment.dto';
 
@@ -15,5 +15,10 @@ export class OrdersController {
   @Post(':orderNumber/payment')
   createPayment(@Param('orderNumber') orderNumber: string, @Req() req: any, @Body() paymentDto: ProcessPaymentDto) {
     return this.ordersService.createPayment(orderNumber, 1, paymentDto);
+  }
+
+  @Patch(':orderNumber/cancel')
+  cancelOrder(@Param('orderNumber') orderNumber: string) {
+    return this.ordersService.cancelOrder(orderNumber);
   }
 }

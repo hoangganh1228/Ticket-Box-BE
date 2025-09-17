@@ -175,48 +175,73 @@ async createBooking(userId: number, dto: CreateBookingDto, userEmail: string) {
         where: { order_number: bookingData.orderNumber },
       });
   
-      const isPendingPhase =
-        bookingData.status === ORDER_STATUS.PENDING &&
-        (!bookingData.paymentInfo || bookingData.paymentInfo.status === 'pending');
+      if (existingOrder) {
+        this.logger.warn(`⚠️ Order ${bookingData.orderNumber} already exists, skipping creation`);
+        await queryRunner.commitTransaction();
+        return;
+      }
+
+      const order = await queryRunner.manager.save(Orders, {
+        order_number: bookingData.orderNumber,
+        user_id: bookingData.userId,
+        total_amount: bookingData.totalAmount,
+        discount_amount: bookingData.discountAmount || 0,
+        final_amount: bookingData.finalAmount,
+        status: ORDER_STATUS.PENDING,
+        event_id: bookingData.eventId,
+        email: bookingData.email,
+        expires_at: new Date(bookingData.expiresAt),
+        created_at: new Date(),
+        updated_at: new Date(),
+      });
+
+      for (const item of bookingData.items) {
+        // Lấy thông tin ticket để có show_id
+        const ticket = await queryRunner.manager.findOne(Tickets, {
+          where: { id: item.ticket_id },
+          relations: ['show']
+        });
   
-      if (isPendingPhase) {
-        const order = existingOrder
-          ? existingOrder
-          : await queryRunner.manager.save(Orders, {
-              order_number: bookingData.orderNumber,
-              user_id: bookingData.userId,
-              total_amount: bookingData.totalAmount,
-              discount_amount: bookingData.discountAmount,
-              final_amount: bookingData.finalAmount,
-              status: ORDER_STATUS.PENDING,
-              event_id: bookingData.eventId,
-              email: bookingData.email,
-              created_at: new Date(),
-              updated_at: new Date(),
-              expires_at: bookingData.expiresAt,
-            });
+        if (!ticket) {
+          throw new Error(`Ticket with ID ${item.ticket_id} not found`);
+        }
   
-        await queryRunner.manager.save(Payments, {
-          user_id: bookingData.userId,
+        const totalPrice = item.unit_price * item.quantity;
+        const finalPrice = totalPrice - (item.discount_amount || 0);
+  
+        await queryRunner.manager.save(OrderItems, {
           order_id: order.id,
-          amount: bookingData.finalAmount,
-          currency: bookingData.paymentInfo?.currency ?? 'VND',
-          provider: bookingData.paymentInfo?.provider ?? 'UNKNOWN',
-          method: (bookingData.paymentInfo?.method as PAYMENT_METHOD) ?? PAYMENT_METHOD.CARD,
-          status: PAYMENT_STATUS.PENDING,
-          transaction_id: bookingData.paymentInfo?.transactionId ?? '',
-          failure_msg: '',
+          ticket_id: item.ticket_id,
+          show_id: ticket.show_id,
+          quantity: item.quantity,
+          unit_price: item.unit_price,
+          total_price: totalPrice,
+          discount_amount: item.discount_amount || 0,
+          final_price: finalPrice,
+          special_requests: item.special_requests || null,
+          seat_id: item.seat_id || null,
           created_at: new Date(),
           updated_at: new Date(),
         });
   
-        await queryRunner.commitTransaction();
-        this.logger.log(`🕒 Order ${order.id} created PENDING, waiting for payment result`);
-        return;
+        this.logger.log(`✅ Order item created for ticket ${item.ticket_id}, quantity: ${item.quantity}`);
       }
-  
+
+      await queryRunner.manager.save(Payments, {
+        user_id: bookingData.userId,
+        order_id: order.id,
+        amount: bookingData.finalAmount,
+        currency: bookingData.paymentInfo?.currency ?? 'VND',
+        provider: bookingData.paymentInfo?.provider ?? 'UNKNOWN',
+        method: (bookingData.paymentInfo?.method as PAYMENT_METHOD) ?? PAYMENT_METHOD.CARD,
+        status: PAYMENT_STATUS.PENDING,
+        transaction_id: bookingData.paymentInfo?.transactionId ?? '',
+        failure_msg: '',
+        created_at: new Date(),
+        updated_at: new Date(),
+      });
       await queryRunner.commitTransaction();
-      this.logger.warn(`⚠️ Booking ${bookingData.bookingId} message ignored (no-op)`);
+      this.logger.log(`🎉 Booking ${bookingData.bookingId} processed successfully - Order ${order.id} created with PENDING status`);
     } catch (error) {
       await queryRunner.rollbackTransaction();
       this.logger.error(`❌ Error processing booking ${bookingData.bookingId}:`, error);

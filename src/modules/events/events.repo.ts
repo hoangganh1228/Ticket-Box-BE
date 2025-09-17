@@ -380,7 +380,6 @@ export class EventRepository extends BaseRepository<Events> {
       .where('event.id = :id', { id })
       .getOne();
     
-    console.log('event', event);
 
     if (!event) {
       throw new HttpException('Event not found', HttpStatus.NOT_FOUND);
