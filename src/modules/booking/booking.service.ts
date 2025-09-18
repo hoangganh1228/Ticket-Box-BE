@@ -195,6 +195,8 @@ async createBooking(userId: number, dto: CreateBookingDto, userEmail: string) {
         updated_at: new Date(),
       });
 
+      console.log('items in booking', bookingData.items);
+
       for (const item of bookingData.items) {
         // Lấy thông tin ticket để có show_id
         const ticket = await queryRunner.manager.findOne(Tickets, {
