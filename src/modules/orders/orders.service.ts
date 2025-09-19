@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException, Logger, BadRequestException } from '@nestjs/common';
+import { Injectable, NotFoundException, Logger, BadRequestException, forwardRef, Inject } from '@nestjs/common';
 import { OrdersRepository } from './orders.repository';
 import { ProcessPaymentDto } from './dto/payment.dto';
 import { PaymentsRepository } from './payments.repository';
@@ -11,6 +11,11 @@ import { NotificationsGateway } from '../notifications/notifications.gateway';
 import { OrderByUserDto } from './dto/orderByUser.dto';
 import { EventRepository } from '../events/events.repo';
 import { PaginationQueryDto } from 'src/common/dto/pagination-query.dto';
+import { DataSource } from 'typeorm';
+import { Orders } from 'src/database/entities/Orders';
+import { Payments } from 'src/database/entities/Payments';
+import { Tickets } from 'src/database/entities/Tickets';
+import { PaymentsGatewayService } from '../payments-gateway/payments-gateway.service';
 
 @Injectable()
 export class OrdersService {
@@ -23,7 +28,10 @@ export class OrdersService {
     private readonly redisService: RedisService,
     private readonly rabbitmqService: RabbitmqService,
     private readonly notificationsGateway: NotificationsGateway,
-    private readonly eventREpo: EventRepository
+    private readonly eventREpo: EventRepository,
+    private readonly dataSource: DataSource,
+    @Inject(forwardRef(() => PaymentsGatewayService))
+    private readonly paymentsGatewayService: PaymentsGatewayService
 
   ) { }
 
@@ -41,93 +49,244 @@ export class OrdersService {
     if (order.status !== 'RESERVED') {
       throw new BadRequestException(`Invalid booking status: ${order.status}`);
     }
-
-    // Process payment with mock bank
-    const bankRequest: BankPaymentRequest = {
-      orderNumber: order.order_number,
-      amount: order.final_amount,
-      currency: paymentDto.currency,
-      provider: paymentDto.provider,
-      method: paymentDto.method as PAYMENT_METHOD,
-      userId
+    
+    const pendingPayload = {
+      ...order,
+      status: ORDER_STATUS.PENDING,
+      paymentInfo: {
+        amount: order.finalAmount,
+        currency: paymentDto.currency,
+        provider: paymentDto.provider,
+        method: paymentDto.method as PAYMENT_METHOD,
+        status: 'pending',
+      },
     };
 
-    const bankResponse = await this.mockBankService.processPayment(bankRequest);
+    // console.log('pendingPayload', pendingPayload);
 
-    // Update payment with bank response
-    if (bankResponse.success) {
-      const updated = {
-        ...order,
-        status: ORDER_STATUS.PAID,
-        paidAt: new Date().toISOString(),
-        paymentInfo: {
-          amount: bankRequest.amount,
-          currency: bankRequest.currency,
-          provider: bankRequest.provider,
-          method: bankRequest.method,
-          status: bankResponse.status,
-          transactionId: bankResponse.transactionId || '',
-          failureReason: bankResponse.failureReason || '',
-          bankReference: bankResponse.bankReference,
-          processingTime: bankResponse.processingTime,
-        },
-      };
-      await this.redisService.set(cacheKey, updated, 300);
+    // await this.redisService.set(cacheKey, pendingPayload, 300);
 
-      // Publish để worker ghi DB
-      await this.rabbitmqService.publishBookingRequest({
-        bookingId: updated.bookingId,
-        userId: updated.userId,
-        eventId: updated.eventId,
-        dto: updated,
-        retryCount: 0,
+    await this.rabbitmqService.publishBookingRequest({
+      bookingId: pendingPayload.bookingId,
+      userId: pendingPayload.userId,
+      eventId: pendingPayload.eventId,
+      dto: pendingPayload,
+      retryCount: 0,
+    });
+
+    // await this.waitForOrderCreated(orderNumber, 15000);
+    
+    // const bankRequest: BankPaymentRequest = {
+    //   orderNumber: order.order_number,
+    //   amount: order.final_amount,
+    //   currency: paymentDto.currency,
+    //   provider: paymentDto.provider,
+    //   method: paymentDto.method as PAYMENT_METHOD,
+    //   userId
+    // };
+
+    // const bankResponse = await this.mockBankService.processPayment(bankRequest);
+
+    if ((paymentDto.provider || '').toLowerCase() === 'momo') {
+      const createRes = await this.paymentsGatewayService.createMomo({
+        orderNumber: order.order_number || orderNumber,
+        amount: order.final_amount || order.finalAmount,
+        description: `Thanh toán đơn ${orderNumber}`,
+        userId,
+        ipAddress: undefined,
       });
 
-      this.notificationsGateway.notifyOrderPaid(updated.userId, {
-        orderNumber: updated.orderNumber,
-        bookingId: updated.bookingId
-      });
-
-      if (updated.email) {
-        await this.rabbitmqService.publishEmailNotification({
-          to: updated.email,
-          subject: `Thanh toán thành công đơn ${updated.orderNumber}`,
-          template: 'order-paid',
-          data: {
-            orderNumber: updated.orderNumber,
-            bookingId: updated.bookingId,
-            amount: updated.amount,
-            currency: updated.currency,
-            method: updated.method,
-            status: updated.status,
-            paidAt: updated.paidAt,
-          },
-        });
+      console.log('createRes', createRes);
+  
+      if (!createRes?.payUrl) {
+        this.logger.warn(`MoMo createPayment failed for ${orderNumber}`, createRes?.raw);
+        throw new BadRequestException('Không tạo được giao dịch MoMo');
       }
+  
+      return {
+        provider: 'momo',
+        redirectUrl: createRes.payUrl,
+        deeplink: createRes.deeplink,
+        orderNumber,
+      };
 
-      this.logger.log(`📤 Published ORDER_CONFIRMED for ${orderNumber}`);
+    // if (bankResponse.success) {
+    //   this.notificationsGateway.notifyOrderPaid(finalizePayload.userId, {
+    //     orderNumber: finalizePayload.orderNumber,
+    //     bookingId: finalizePayload.bookingId
+    //   });
+
+
+    //   if (finalizePayload.email) {
+    //     await this.rabbitmqService.publishEmailNotification({
+    //       to: finalizePayload.email,
+    //       subject: `Thanh toán thành công đơn ${finalizePayload.orderNumber}`,
+    //       template: 'order-paid',
+    //       data: {
+    //         orderNumber: finalizePayload.orderNumber,
+    //         bookingId: finalizePayload.bookingId,
+    //         amount: finalizePayload.amount,
+    //         currency: finalizePayload.currency,
+    //         method: finalizePayload.method,
+    //         status: finalizePayload.status,
+    //         paidAt: finalizePayload.paidAt,
+    //       },
+    //     });
+    //   }
+
+    //   this.logger.log(`📤 Published ORDER_CONFIRMED for ${orderNumber}`);
+    // } else {
+    //   this.logger.warn(`💳 Payment failed for ${orderNumber}: ${bankResponse.failureReason || 'unknown reason'}`);
+    // }
+
+    // return {
+    //   payment: {
+    //     orderNumber: order.order_number,
+    //     amount: bankRequest.amount,
+    //     currency: bankRequest.currency,
+    //     provider: bankRequest.provider,
+    //     method: bankRequest.method,
+    //     status: bankResponse.status,
+    //     transactionId: bankResponse.transactionId,
+    //     failureReason: bankResponse.failureReason,
+    //   },
+    //   bankResponse: {
+    //     success: bankResponse.success,
+    //     transactionId: bankResponse.transactionId,
+    //     status: bankResponse.status,
+    //     failureReason: bankResponse.failureReason,
+    //     bankReference: bankResponse.bankReference,
+    //     processingTime: bankResponse.processingTime,
+    //   },
+    // };
+
+  }
+  }
+  private async waitForOrderCreated(orderNumber: string, timeoutMs: number): Promise<void> {
+    const startTime = Date.now();
+    
+    while (Date.now() - startTime < timeoutMs) {
+        const order = await this.ordersRepository.findByOrderNumber(orderNumber);
+        if (order) {
+            this.logger.log(`✅ Order ${orderNumber} created successfully`);
+            return;
+        }
+        
+        await new Promise(resolve => setTimeout(resolve, 50));
+    }
+    
+    throw new Error(`Order ${orderNumber} not created within ${timeoutMs}ms`);
+  }
+
+
+  async processPaymentDirectly(payload: any, items: any[]) {
+    const queryRunner = this.dataSource.createQueryRunner();
+    try {
+        await queryRunner.connect();
+        await queryRunner.startTransaction();
+
+        const order = await queryRunner.manager.findOne(Orders, {
+          where: { order_number: payload.orderNumber }
+        });
+        if (!order) {
+          throw new Error(`Order ${payload.orderNumber} not found in database`);
+        }
+
+        await queryRunner.manager.update(Orders, 
+          { id: order.id },
+          {
+            status: payload.status,
+            updated_at: new Date()
+          }
+        );
+
+        const payment = await queryRunner.manager.findOne(Payments, {
+          where: { order_id: order.id }
+        });
+
+        if (payment) {
+          await queryRunner.manager.update(Payments,
+            { id: payment.id },
+            {
+              status: payload.paymentInfo.status,
+              transaction_id: payload.paymentInfo.transactionId,
+              failure_msg: payload.paymentInfo.failureReason,
+              // bank_reference: payload.paymentInfo.bankReference,
+              // processing_time: payload.paymentInfo.processingTime,
+              updated_at: new Date(),
+            }
+          );
+        }
+        // 4. Xử lý theo kết quả thanh toán
+        if (payload.status === ORDER_STATUS.PAID) {
+          await this.handleSuccessfulPayment(queryRunner, order.id, payload.userId, items);
+          await this.redisService.del(`order:${payload.orderNumber}`);
+        } else {
+          await this.handleFailedPayment(payload.userId, items);
+        }
+
+        await queryRunner.commitTransaction();
+        this.logger.log(`✅ Payment result processed for order ${payload.orderNumber}`);
+
+    } catch (error) {
+        await queryRunner.rollbackTransaction();
+        this.logger.error(`❌ Error processing payment result:`, error);
+        throw error;
+    } finally {
+        await queryRunner.release();
+    }
+  }
+
+  private async handleSuccessfulPayment(queryRunner: any, orderId: number, userId: number, items: any[]): Promise<void> {
+    console.log('items', items);
+    for (const item of items) {
+      const res = await queryRunner.manager
+        .createQueryBuilder()
+        .update(Tickets)
+        .set({ total_ticket: () => `total_ticket - ${item.quantity}` })
+        .where('id = :id AND total_ticket >= :qty', { 
+            id: item.ticket_id, 
+            qty: item.quantity 
+        })
+        .execute();
+
+      if (res.affected === 0) {
+        throw new Error(`Not enough ticket quantity for ticket ${item.ticket_id}`);
+      }
+      await this.redisService.confirmReservation(
+        item.ticket_id, 
+        userId, // hoặc lấy từ payload
+        item.quantity
+      );
+    }
+  
+    this.logger.log(`✅ Tickets confirmed and inventory updated for order ${orderId}`);
+  }
+
+  private async handleFailedPayment(userId: number, items: any[]): Promise<void> {
+    // Release reserved tickets về Redis
+    for (const item of items) {
+      try {
+        await this.redisService.releaseReservedTickets(
+            item.ticket_id,
+            userId,
+            item.quantity
+        );
+        this.logger.log(`�� Released ${item.quantity} tickets for user ${userId}, ticket ${item.ticket_id}`);
+      } catch (error) {
+        this.logger.error(`❌ Error releasing tickets:`, error);
+      }
     }
 
-    return {
-      payment: {
-        orderNumber: order.order_number,
-        amount: bankRequest.amount,
-        currency: bankRequest.currency,
-        provider: bankRequest.provider,
-        method: bankRequest.method,
-        status: bankResponse.status,
-        transactionId: bankResponse.transactionId,
-        failureReason: bankResponse.failureReason,
-      },
-      bankResponse: {
-        success: bankResponse.success,
-        transactionId: bankResponse.transactionId,
-        status: bankResponse.status,
-        failureReason: bankResponse.failureReason,
-        bankReference: bankResponse.bankReference,
-        processingTime: bankResponse.processingTime,
-      },
-    };
+    this.logger.log(`🔄 All reserved tickets released for failed payment`);
+  }
+
+  async cancelOrder(orderNumber: string) {
+    const order = await this.ordersRepository.findByOrderNumber(orderNumber);
+    if (!order) {
+      throw new NotFoundException('Order not found');
+    }
+    await this.redisService.del(`order:${orderNumber}`);
   }
 
   async getPaymentStatus(orderNumber: string) {
