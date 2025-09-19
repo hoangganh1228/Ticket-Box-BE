@@ -10,6 +10,7 @@ import { ORDER_STATUS } from 'src/common/enums/order_status.enum';
 import { NotificationsGateway } from '../notifications/notifications.gateway';
 import { OrderByUserDto } from './dto/orderByUser.dto';
 import { EventRepository } from '../events/events.repo';
+import { PaginationQueryDto } from 'src/common/dto/pagination-query.dto';
 
 @Injectable()
 export class OrdersService {
@@ -157,6 +158,7 @@ export class OrdersService {
   }
   async getUserOrdersAndTicket(userId: number, query: OrderByUserDto) {
     const { status, time } = query;
+
     const statusMapping: Record<string, string[]> = {
       success: ['paid', 'confirmed'],
       processing: ['pending'],
@@ -171,6 +173,6 @@ export class OrdersService {
 
 
 
-    return this.eventREpo.getMyTickets(1, statusOrder, compareTime, date);
+    return this.ordersRepository.getMyTickets(1, statusOrder, compareTime, date);
   }
 }

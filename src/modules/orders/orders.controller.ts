@@ -3,6 +3,7 @@ import { OrdersService } from './orders.service';
 import { ProcessPaymentDto } from './dto/payment.dto';
 import { JwtAccessGuard } from '../auth/guards/jwt-access.guard';
 import { OrderByUserDto } from './dto/orderByUser.dto';
+import { PaginationQueryDto } from 'src/common/dto/pagination-query.dto';
 
 @Controller('orders')
 export class OrdersController {
@@ -11,7 +12,7 @@ export class OrdersController {
   @Get('user-orders')
   @UseGuards(JwtAccessGuard)
   getUserOrdersAndTicket(@Req() req: any,
-    @Query() query: OrderByUserDto
+    @Query() query: OrderByUserDto,
   ) {
     const userId = req.user.sub;
     return this.ordersService.getUserOrdersAndTicket(userId, query);

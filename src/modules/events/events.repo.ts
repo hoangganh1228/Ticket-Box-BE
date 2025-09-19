@@ -412,34 +412,6 @@ export class EventRepository extends BaseRepository<Events> {
     };
   }
 
-  // get my-ticket
-  async getMyTickets(userId: number, status: any, compareTime: string, date: string): Promise<any> {
-    
-    const queryBuilder = this.eventRepo.createQueryBuilder('event')
-      .innerJoinAndSelect('event.shows', 'shows')
-      .innerJoinAndSelect('s.tickets', 't')
-      .innerJoin('orders', 'o', 'o.event_id = event.id')
-      .where('o.user_id = :userId', { userId });
-
-    if (status && status !== 'all') {
-      if (Array.isArray(status)) {
-        queryBuilder.andWhere('o.status IN (:...status)', { status });
-      } else {
-        queryBuilder.andWhere('o.status = :status', { status });
-      }
-    }
-
-    if (compareTime) {
-      queryBuilder.andWhere(`shows.time_end ${compareTime} :date`, { date });
-    }
-
-    queryBuilder.select([
-      'event', 's'
-    ]);
-
-    const events = await queryBuilder.getRawMany();
-    return events;
-  }
 
   //api gợi í event trong trang detail
   async getEventSuggestions(id: number): Promise<any> {

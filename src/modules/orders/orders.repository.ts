@@ -6,8 +6,8 @@ import { Injectable } from '@nestjs/common';
 
 @Injectable()
 export class OrdersRepository extends BaseRepository<Orders> {
-  constructor(@InjectRepository(Orders) repo: Repository<Orders>) {
-    super(repo);
+  constructor(@InjectRepository(Orders) private readonly orderRepo: Repository<Orders>,) {
+    super(orderRepo);
   }
 
   async findById(id: number) {
@@ -16,5 +16,40 @@ export class OrdersRepository extends BaseRepository<Orders> {
 
   async findByOrderNumber(orderNumber: string) {
     return this.repository.findOne({ where: { order_number: orderNumber } });
+  }
+  // get my-ticket
+  async getMyTickets(
+    userId: number,
+    status: any,
+    compareTime: string,
+    date: string,
+  ): Promise<any> {
+
+    const qb = this.orderRepo
+      .createQueryBuilder('orders')
+      .innerJoin('events', 'event', 'event.id = orders.event_id')
+      .innerJoin('shows', 'shows', 'shows.event_id = event.id')
+      .where('orders.user_id = :userId', { userId });
+
+    if (status && status !== 'all') {
+      if (Array.isArray(status)) {
+        qb.andWhere('orders.status IN (:...status)', { status });
+      } else {
+        qb.andWhere('orders.status = :status', { status });
+      }
+    }
+
+    if (compareTime) {
+      qb.andWhere(`shows.time_end ${compareTime} :date`, { date });
+    }
+
+    const data = await qb
+      .select([
+        'event', 'shows', 'orders'
+      ])
+      .orderBy('orders.created_at', 'DESC')
+      .getRawMany();
+
+   return data;
   }
 }
