@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Post, Query, Req } from '@nestjs/common';
+import { Body, Controller, Get, Post, Query, Req, Res } from '@nestjs/common';
 import { PaymentsGatewayService } from './payments-gateway.service';
 
 @Controller('payments-gateway')
@@ -19,8 +19,8 @@ export class PaymentsGatewayController {
 	}
 
 	@Get('momo/return')
-	async momoReturn(@Query() query: any) {
-		return this.paymentsGatewayService.momoReturn(query);
+	async momoReturn(@Query() query: any, @Res() res: any) {
+		return res.redirect(302, 'http://localhost:3001/');
 	}
 
 	@Post('momo/webhook')

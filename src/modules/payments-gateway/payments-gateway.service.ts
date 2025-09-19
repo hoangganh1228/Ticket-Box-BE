@@ -30,7 +30,6 @@ export class PaymentsGatewayService {
     const v = await this.momo.verifyWebhook(body);
     if (!v.isValid || !v.orderNumber) return { success: false };
 
-    // 1) Try get from Redis booking cache
     let cache: any = null;
     try {
       cache = await this.redisService.get(`order:${v.orderNumber}`);
@@ -77,7 +76,7 @@ export class PaymentsGatewayService {
         status: v.status === 'SUCCESS' ? 'success' : 'failed',
         transactionId: v.providerTransactionId || '',
       },
-      items, // <- đã có items để xử lý inventory/confirm reservation
+      items, 
     };
 
     await this.ordersService.processPaymentDirectly(payload, payload.items);

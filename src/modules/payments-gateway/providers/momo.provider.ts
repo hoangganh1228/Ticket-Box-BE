@@ -6,7 +6,6 @@ import axios from 'axios';
 
 @Injectable()
 export class MomoProvider implements PaymentProvider {
-  private readonly logger = new Logger(MomoProvider.name);
   constructor(private readonly config: ConfigService) {}
   getName(): 'momo' {
     return 'momo';
@@ -44,7 +43,6 @@ export class MomoProvider implements PaymentProvider {
       `&requestId=${requestId}` +
       `&requestType=${requestType}`;
 
-    console.log('rawSignature', rawSignature);
 
     const signature = this.sign(rawSignature, secretKey);
 
@@ -87,8 +85,6 @@ export class MomoProvider implements PaymentProvider {
   }
 
   async verifyReturn(query: any): Promise<VerifyResult> {
-    // Return của MoMo thường không cần verify chữ ký server-side để cập nhật DB.
-    // Chúng ta chỉ echo lại minimal info.
     return {
       isValid: true,
       orderNumber: query?.orderId,

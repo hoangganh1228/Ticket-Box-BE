@@ -45,7 +45,7 @@ export class OrdersService {
     if (order.status !== 'RESERVED') {
       throw new BadRequestException(`Invalid booking status: ${order.status}`);
     }
-    
+
     const pendingPayload = {
       ...order,
       status: ORDER_STATUS.PENDING,
@@ -58,9 +58,6 @@ export class OrdersService {
       },
     };
 
-    // console.log('pendingPayload', pendingPayload);
-
-    // await this.redisService.set(cacheKey, pendingPayload, 300);
 
     await this.rabbitmqService.publishBookingRequest({
       bookingId: pendingPayload.bookingId,
@@ -70,18 +67,11 @@ export class OrdersService {
       retryCount: 0,
     });
 
-    // await this.waitForOrderCreated(orderNumber, 15000);
-    
-    // const bankRequest: BankPaymentRequest = {
-    //   orderNumber: order.order_number,
-    //   amount: order.final_amount,
-    //   currency: paymentDto.currency,
-    //   provider: paymentDto.provider,
-    //   method: paymentDto.method as PAYMENT_METHOD,
-    //   userId
-    // };
+    await this.redisService.set(cacheKey, {
+      ...pendingPayload,
+      expiresAt: new Date(Date.now() + 1800 * 1000).toISOString(),
+    }, 1800);
 
-    // const bankResponse = await this.mockBankService.processPayment(bankRequest);
 
     if ((paymentDto.provider || '').toLowerCase() === 'momo') {
       const createRes = await this.paymentsGatewayService.createMomo({
@@ -89,10 +79,7 @@ export class OrdersService {
         amount: order.final_amount || order.finalAmount,
         description: `Thanh toán đơn ${orderNumber}`,
         userId,
-        ipAddress: undefined,
       });
-
-      console.log('createRes', createRes);
   
       if (!createRes?.payUrl) {
         this.logger.warn(`MoMo createPayment failed for ${orderNumber}`, createRes?.raw);
@@ -264,9 +251,9 @@ export class OrdersService {
     for (const item of items) {
       try {
         await this.redisService.releaseReservedTickets(
-            item.ticket_id,
-            userId,
-            item.quantity
+          item.ticket_id,
+          userId,
+          item.quantity
         );
         this.logger.log(`�� Released ${item.quantity} tickets for user ${userId}, ticket ${item.ticket_id}`);
       } catch (error) {
@@ -278,11 +265,22 @@ export class OrdersService {
   }
 
   async cancelOrder(orderNumber: string) {
-    const order = await this.ordersRepository.findByOrderNumber(orderNumber);
-    if (!order) {
-      throw new NotFoundException('Order not found');
+    const cacheKey = `order:${orderNumber}`;
+    const cached = await this.redisService.get<any>(cacheKey);
+    await this.redisService.del(cacheKey);
+
+    if (cached?.items?.length && cached?.userId) {
+      const userId = cached.userId as number;
+
+      for (const item of cached.items) {
+        await this.redisService.releaseReservedTickets(
+          item.ticket_id,
+          userId,
+          item.quantity
+        );
+        await this.redisService.cleanupReservationHolds(item.ticket_id, userId);
+      }
     }
-    await this.redisService.del(`order:${orderNumber}`);
   }
 
   async getPaymentStatus(orderNumber: string) {
