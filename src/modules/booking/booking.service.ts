@@ -45,23 +45,22 @@ export class BookingService {
     return show;
   }
 
-async createBooking(userId: number, dto: CreateBookingDto, userEmail: string) {
+  async createBooking(userId: number, dto: CreateBookingDto, userEmail: string) {
     this.logger.log(`🎫 Processing booking for user ${userId}, event ${dto.event_id}`);
-
+    console.log('dto', dto);
     try {
-      // Step 1: Validate and check ticket availability using Lua script
       const reservationResult = await this.reserveTicketsForBooking(userId, dto.items);
       if (reservationResult.status !== 'SUCCESS') {
         handleReservationError(reservationResult);
       }
 
       // Step 2: Generate booking ID and create booking record
-      const bookingId = crypto.randomUUID();
+      // const bookingId = crypto.randomUUID();
       const orderNumber = generateOrderNumber();
 
-      // Step 3: Create booking data for queue
+        // Step 3: Create booking data for queue
       const bookingData = {
-        bookingId,
+        // bookingId,
         orderNumber,
         userId,
         items: dto.items,
@@ -75,13 +74,13 @@ async createBooking(userId: number, dto: CreateBookingDto, userEmail: string) {
         expiresAt: new Date(Date.now() + 5 * 60 * 1000).toISOString(), // 5 minutes
       };
 
-      // Step 4: Store booking status in Redis
+        // Step 4: Store booking status in Redis
       await this.redisService.set(`order:${orderNumber}`, bookingData, 300);
 
 
       return {
         status: 'RESERVED',
-        bookingId,
+        // bookingId,
         orderNumber,
         message: 'Tickets reserved successfully. Processing your booking...',
         expiresAt: bookingData.expiresAt
