@@ -29,6 +29,9 @@ export class Users extends BaseEntity {
   @Column({ length: 50, unique: true, nullable: true })
   slug: string;
 
+  @Column({ nullable: true })
+  avatar: string;
+
   @Column({ length: 255 })
   @Exclude()
   password: string;
@@ -52,8 +55,8 @@ export class Users extends BaseEntity {
   @OneToMany(() => Orders, (order) => order.user)
   orders: Orders[];
 
-  @OneToMany(() => Payments, (payment) => payment.user)
-  payments: Payments[];
+  @OneToMany(() => Roles, (role) => role.id)
+  role: Roles;
 
   @OneToMany(() => EventMemberships, (membership) => membership.user)
   eventMemberships: EventMemberships[];

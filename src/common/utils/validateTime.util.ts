@@ -13,12 +13,14 @@ export function validateTicketTimes(
   ticketStart: string,
   ticketEnd: string
 ) {
-  // Chỉ kiểm tra ticket end time phải nhỏ hơn hoặc bằng show end time
+  if (ticketStart && new Date(ticketStart) < new Date(showStart)) {
+    throw new BadRequestException(`Ticket start_time cannot be before Show start_time`);
+  }
+
   if (ticketEnd && showEnd && new Date(ticketEnd) > new Date(showEnd)) {
     throw new BadRequestException(`Ticket end_time cannot be after Show end_time`);
   }
 
-  // Vẫn giữ validation ticket start < ticket end
   if (ticketStart && ticketEnd && new Date(ticketStart) >= new Date(ticketEnd)) {
     throw new BadRequestException(`Ticket start_time must be earlier than ticket end_time`);
   }
@@ -29,6 +31,7 @@ export function validateTicketQuantities(
   maxTicket: number | undefined,
   totalTicket: number
 ) {
+  // total_ticket đã được @Min(1) ở DTO, nhưng vẫn phòng vệ
   if (typeof totalTicket !== 'number' || totalTicket < 1) {
     throw new BadRequestException(`total_ticket must be a positive number`);
   }

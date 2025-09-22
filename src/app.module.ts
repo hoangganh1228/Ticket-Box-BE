@@ -17,9 +17,9 @@ import { CategoriesModule } from './modules/categories/categories.module';
 import { EventsModule } from './modules/events/events.module';
 import { RolesModule } from './modules/roles/roles.module';
 import { EventMembershipModule } from './modules/event-membership/event-membership.module';
-import { PermissionEventModule } from './modules/permission-event/permission-event.module';
 import { EventRoleModule } from './modules/event-role/event-role.module';
 import { EventRolePermissionModule } from './modules/event-role-permission/event-role-permission.module';
+import { PermissionEventModule } from './modules/permission-event/permission-event.module';
 import { PermissionsModule } from './modules/permissions/permissions.module';
 import { ShowsModule } from './modules/shows/shows.module';
 import { TicketsModule } from './modules/tickets/tickets.module';
@@ -36,6 +36,13 @@ import securityConfig from './config/security.config';
 import { SecurityModule } from './modules/security/security.module';
 import { PaymentsGatewayModule } from './modules/payments-gateway/payments-gateway.module';
 import paymentsConfig from './config/payments.config';
+import { CartModule } from './modules/cart/cart.module';
+import { CartItemModule } from './modules/cart-item/cart-item.module';
+import { PaymentMethodModule } from './modules/payment-method/payment-method.module';
+import { UserModule } from './modules/user/user.module';
+import { OrderModule } from './modules/order/order.module';
+import { OrderItemModule } from './modules/order-item/order-item.module';
+import { PaymentTransactionModule } from './modules/payment-transaction/payment-transaction.module';
 
 @Module({
   imports: [
@@ -44,12 +51,19 @@ import paymentsConfig from './config/payments.config';
       envFilePath: ['.env'],
       load: [cloudinaryConfig, redisConfig, securityConfig, paymentsConfig],
     }),
+    UserRolePermissionModule,
+    BookingModule,
+    NotificationsModule,
+    OrdersModule,
+    ScheduleModule,
     DatabaseModule,
     UsersModule,
     AuthModule,
     CategoriesModule,
     EventsModule,
+    SecurityModule,
     RolesModule,
+    PaymentsGatewayModule,
     EventMembershipModule,
     PermissionEventModule,
     EventRoleModule,
@@ -58,13 +72,13 @@ import paymentsConfig from './config/payments.config';
     ShowsModule,
     TicketsModule,
     CloudinaryModule,
-    UserRolePermissionModule,
-    BookingModule,
-    OrdersModule,
-    ScheduleModule.forRoot(),
-    NotificationsModule,
-    SecurityModule,
-    PaymentsGatewayModule,
+    CartModule,
+    CartItemModule,
+    PaymentMethodModule,
+    UserModule,
+    OrderModule,
+    OrderItemModule,
+    PaymentTransactionModule,
   ],
   controllers: [AppController],
   providers: [

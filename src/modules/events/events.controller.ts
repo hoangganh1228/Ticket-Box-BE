@@ -54,7 +54,6 @@ export class EventsController {
     return this.eventsService.getPastEvents();
   }
 
-  // @UseGuards(JwtAccessGuard)
   @Post()
   @UseInterceptors(
     FileFieldsInterceptor([
@@ -160,9 +159,10 @@ export class EventsController {
     return this.eventsService.findOne(id);
   }
 
-  @Delete(':slug')
-  remove(@Param('slug') slug: string) {
-    return this.eventsService.deleteBySlug(slug);
+
+  @Delete(':id')
+  remove(@Param('id', ParseIntPipe) id: number) {
+    return this.eventsService.delete(id);
   }
 
   @Put('/:eventId/settings')

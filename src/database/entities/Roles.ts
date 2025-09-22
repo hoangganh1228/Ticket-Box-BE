@@ -1,7 +1,6 @@
 import { Entity, PrimaryGeneratedColumn, Column, OneToMany } from 'typeorm';
 import { UserRolePermissions } from './user_role_permissions';
 import { BaseEntity } from '../../common/base/base.entity';
-import { Users } from './Users';
 
 @Entity('roles')
 export class Roles extends BaseEntity {
@@ -16,5 +15,4 @@ export class Roles extends BaseEntity {
     (userRolePermissions) => userRolePermissions.role,
   )
   userRolePermissions: UserRolePermissions[];
-
 }

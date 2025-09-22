@@ -2,10 +2,9 @@ import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { BaseRepository } from 'src/common/base/base.repository';
 import { Events } from 'src/database/entities/Events';
-import { ILike, Repository } from 'typeorm';
+import { Repository } from 'typeorm';
 import { CategoryRepository } from '../categories/category.repo';
 import { CategoryResponse } from 'src/common/interface/category-event-res.interface';
-
 @Injectable()
 export class EventRepository extends BaseRepository<Events> {
   constructor(
@@ -15,60 +14,9 @@ export class EventRepository extends BaseRepository<Events> {
     super(eventRepo);
   }
 
-  private async getEventSpecial() {
-    const specialEvents = await this.eventRepo
-      .createQueryBuilder('event')
-      .leftJoin('event.settings', 'settings')
-      .select(['event.id', 'event.thumbnail', 'settings.link'])
-      .where('event.is_special = :special', { special: true })
-      .orderBy('event.id', 'DESC')
-      .getMany();
-
-    const formattedSpecialEvents = {
-      title: {
-        en: 'Special events',
-        vi: 'Sự kiện đặc biệt',
-      },
-      events: specialEvents.map((event) => {
-        return {
-          id: event.id,
-          imageUrl: event.thumbnail,
-          deeplink: event.settings[0]?.link || null,
-        };
-      }),
-    };
-
-    return formattedSpecialEvents;
-  }
-
-  private async getEventTrendding() {
-    const trenddingEvents = await this.eventRepo
-      .createQueryBuilder('event')
-      .leftJoin('event.settings', 'settings')
-      .select(['event.id', 'event.thumbnail', 'settings.link'])
-      .where('event.is_trending = :trending', { trending: true })
-      .orderBy('event.id', 'DESC')
-      .getMany();
-
-    const formattedTreddingEvents = {
-      title: {
-        en: 'Trending events',
-        vi: 'Sự kiện xu hướng',
-      },
-      events: trenddingEvents.map((event) => {
-        return {
-          id: event.id,
-          imageUrl: event.thumbnail,
-          deeplink: event.settings[0]?.link || null,
-        };
-      }),
-    };
-
-    return formattedTreddingEvents;
-  }
-
-  private async getEventBigCates() {
-    const events = await this.eventRepo
+  // Tái sử dụng phần query SQL chung
+  private initEventQueryBuilder() {
+    return this.eventRepo
       .createQueryBuilder('event')
       .innerJoinAndSelect('event.category', 'category')
       .innerJoinAndSelect('event.settings', 'setting')
@@ -82,20 +30,67 @@ export class EventRepository extends BaseRepository<Events> {
           AND s.time_start > NOW()
         ORDER BY s.time_start ASC
         LIMIT 1
-    )`,
+      )`,
       )
       .innerJoinAndSelect(
         'show.tickets',
         'ticket',
         `ticket.id = (
-         SELECT t.id
-         FROM tickets t
-         WHERE t.show_id = show.id
-         ORDER BY t.price ASC
-         LIMIT 1
+        SELECT t.id
+        FROM tickets t
+        WHERE t.show_id = show.id
+        ORDER BY t.price ASC
+        LIMIT 1
       )`,
-      )
+    );
+  }
+
+  private async getEventsByType(options: {
+    flagField: 'is_special' | 'is_trending'; // tên cột điều kiện
+    title: { en: string; vi: string }; // tiêu đề cần hiển thị
+  }) {
+    const { flagField, title } = options;
+
+    const events = await this.eventRepo
+      .createQueryBuilder('event')
+      .innerJoin('event.settings', 'settings')
+      .select(['event.id', 'event.thumbnail', 'settings.link'])
+      .where(`event.${flagField} = :flag`, { flag: true })
+      .orderBy('event.id', 'DESC')
       .getMany();
+
+    return {
+      title,
+      events: events.map((event) => ({
+        id: event.id,
+        imageUrl: event.thumbnail,
+        deeplink: event.settings[0]?.link || null,
+      })),
+    };
+  }
+
+  private async getEventSpecial() {
+    return await this.getEventsByType({
+      flagField: 'is_special',
+      title: {
+        en: 'Special events',
+        vi: 'Sự kiện đặc biệt',
+      },
+    });
+  }
+
+  private async getEventTrendding() {
+    return await this.getEventsByType({
+      flagField: 'is_trending',
+      title: {
+        en: 'Trending events',
+        vi: 'Sự kiện xu hướng',
+      },
+    });
+  }
+
+  private async getEventBigCates() {
+    const events = await this.initEventQueryBuilder().getMany();
 
     // Nhóm events theo category
     const categoriesMap: Record<number, CategoryResponse> = {};
@@ -134,33 +129,7 @@ export class EventRepository extends BaseRepository<Events> {
   }
 
   private async getEventForYou(regionName: string) {
-    const events = await this.eventRepo
-      .createQueryBuilder('event')
-      .innerJoinAndSelect('event.category', 'category')
-      .innerJoinAndSelect('event.settings', 'setting')
-      .innerJoinAndSelect(
-        'event.shows',
-        'show',
-        `show.time_start = (
-        SELECT s.time_start
-        FROM shows s
-        WHERE s.event_id = event.id
-          AND s.time_start > NOW()
-        ORDER BY s.time_start ASC
-        LIMIT 1
-    )`,
-      )
-      .innerJoinAndSelect(
-        'show.tickets',
-        'ticket',
-        `ticket.id = (
-         SELECT t.id
-         FROM tickets t
-         WHERE t.show_id = show.id
-         ORDER BY t.price ASC
-         LIMIT 1
-      )`,
-      )
+    const events = await this.initEventQueryBuilder()
       .where('event.province LIKE :region', { region: `%${regionName}%` })
       .getMany();
 
@@ -236,12 +205,18 @@ export class EventRepository extends BaseRepository<Events> {
         SELECT t.id
         FROM tickets t
         WHERE t.show_id = show.id
+        AND t.price > 0
         ORDER BY t.price ASC
         LIMIT 1
       )`,
       )
       .getMany();
 
+<<<<<<< HEAD
+=======
+    console.log('events',events);
+    
+>>>>>>> ee9f9be25547678c333ea67391c0a14e01f1d9b2
     return events.map((event) => ({
       id: event.id,
       name: event.name,
@@ -259,32 +234,7 @@ export class EventRepository extends BaseRepository<Events> {
 
   //
   async getEventsBanner(): Promise<any> {
-    const events = await this.eventRepo
-      .createQueryBuilder('event')
-      .leftJoinAndSelect('event.settings', 'setting')
-      .leftJoinAndSelect(
-        'event.shows',
-        'show',
-        `show.time_start = (
-        SELECT s.time_start
-        FROM shows s
-        WHERE s.event_id = event.id
-          AND s.time_start > NOW()
-        ORDER BY s.time_start ASC
-        LIMIT 1
-    )`,
-      )
-      .leftJoinAndSelect(
-        'show.tickets',
-        'ticket',
-        `ticket.id = (
-         SELECT t.id
-         FROM tickets t
-         WHERE t.show_id = show.id
-         ORDER BY t.price ASC
-         LIMIT 1
-      )`,
-      )
+    const events = await this.initEventQueryBuilder()
       .where('event.videoUrl IS NOT NULL')
       .orderBy('event.created_at', 'DESC')
       .getMany();
@@ -314,8 +264,13 @@ export class EventRepository extends BaseRepository<Events> {
     };
   }
 
-  async searchEvents(params: { q?: string, cate?: string, page: number, limit: number, skip: number }): Promise<any> {
-
+  async searchEvents(params: {
+    q?: string;
+    cate?: string;
+    page: number;
+    limit: number;
+    skip: number;
+  }): Promise<any> {
     const { q, cate, page, limit, skip } = params;
 
     const qb = await this.eventRepo
@@ -359,7 +314,11 @@ export class EventRepository extends BaseRepository<Events> {
         'setting.link AS deeplink',
       ])
       .skip(skip)
+<<<<<<< HEAD
       .take(limit)
+=======
+      .take(limit);
+>>>>>>> ee9f9be25547678c333ea67391c0a14e01f1d9b2
 
     if (q) {
       qb.where('LOWER(event.name) LIKE LOWER(:name)', { name: `%${q}%` });
@@ -383,25 +342,33 @@ export class EventRepository extends BaseRepository<Events> {
     if (!event) {
       throw new HttpException('Event not found', HttpStatus.NOT_FOUND);
     }
-
     // ---- Lấy bản ghi ticket rẻ nhất (full record) ----
     const allTickets = event.shows.flatMap((s) => s.tickets);
+
+    //get object ticket minPrice
     const cheapestTicket = allTickets.length
       ? allTickets.reduce(
-        (min, t) => (t.price < min.price ? t : min),
-        allTickets[0],
-      )
+          (min, t) => (t.price < min.price ? t : min),
+          allTickets[0],
+        )
       : null;
 
-    // ---- Lấy bản ghi show gần nhất (full record) ----
+    // ---- Lấy bản ghi show gần nhất (full record) : tương tự như lấy vé ----
     const now = new Date();
     const futureShows = event.shows.filter((s) => new Date(s.time_start) > now);
     const nearestShow = futureShows.length
       ? futureShows.reduce(
+<<<<<<< HEAD
         (nearest, s) =>
           new Date(s.time_start) < new Date(nearest.time_start) ? s : nearest,
         futureShows[0],
       )
+=======
+          (nearest, s) =>
+            new Date(s.time_start) < new Date(nearest.time_start) ? s : nearest,
+          futureShows[0],
+        )
+>>>>>>> ee9f9be25547678c333ea67391c0a14e01f1d9b2
       : null;
 
     return {
@@ -412,8 +379,6 @@ export class EventRepository extends BaseRepository<Events> {
     };
   }
 
-
-  //api gợi í event trong trang detail
   async getEventSuggestions(id: number): Promise<any> {
     const event = await this.eventRepo.findOne({ where: { id } });
 
@@ -421,33 +386,7 @@ export class EventRepository extends BaseRepository<Events> {
       throw new HttpException('Event not found', HttpStatus.NOT_FOUND);
     }
 
-    const events = await this.eventRepo
-      .createQueryBuilder('event')
-      .innerJoinAndSelect('event.category', 'category')
-      .innerJoinAndSelect('event.settings', 'setting')
-      .innerJoinAndSelect(
-        'event.shows',
-        'show',
-        `show.time_start = (
-        SELECT s.time_start
-        FROM shows s
-        WHERE s.event_id = event.id
-          AND s.time_start > NOW()
-        ORDER BY s.time_start ASC
-        LIMIT 1
-    )`,
-      )
-      .innerJoinAndSelect(
-        'show.tickets',
-        'ticket',
-        `ticket.id = (
-         SELECT t.id
-         FROM tickets t
-         WHERE t.show_id = show.id
-         ORDER BY t.price ASC
-         LIMIT 1
-      )`,
-      )
+    const events = await this.initEventQueryBuilder()
       .where('event.category_id = :categoryId', {
         categoryId: event.category_id,
       })
@@ -492,3 +431,5 @@ export class EventRepository extends BaseRepository<Events> {
     return Object.values(categoriesMap);
   }
 }
+    
+    
