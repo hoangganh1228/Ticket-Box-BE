@@ -32,33 +32,4 @@ export class BookingController {
   }
 
 
-  // @Post('orders/:orderId/cancel')
-  // async cancelBooking(
-  //   @Req() req: any,
-  //   @Param('orderId', ParseIntPipe) orderId: number
-  // ) {
-  //   const userId = req.user?.sub ?? 1;
-  //   return this.bookingService.cancelBooking(orderId, userId);
-  // }
-
-  // @Get('orders/:orderId')
-  // async getOrderStatus(
-  //   @Req() req: any,
-  //   @Param('orderId', ParseIntPipe) orderId: number
-  // ) {
-  //   const userId = req.user?.sub ?? 1;
-  //   return this.bookingService.getOrderStatus(orderId, userId);
-  // }
-
-  // @Get('orders/:orderId')
-  // async getPayment(@Param('orderNumber', ParseIntPipe) orderNumber: number) {
-  //   return this.bookingService.getPayment(orderNumber);
-  // }
-
-  // @Post('orders/:orderNumber/payment')
-  // async processPayment(@Req() req: any, @Param('orderNumber', ParseIntPipe) orderNumber: number, @Body() dto: ProcessPaymentDto) {
-  //   const userId = req.user?.sub ?? 1;
-  //   return this.bookingService.processPayment(orderNumber, userId, dto.paymentMethod);
-  // }
-
 }
