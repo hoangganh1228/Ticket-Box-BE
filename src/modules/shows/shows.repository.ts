@@ -38,7 +38,7 @@ export class ShowsRepository extends BaseRepository<Shows> {
       .innerJoinAndSelect('show.event', 'events')
       .innerJoinAndSelect('show.tickets', 'tickets')
       .where('show.id =:id', { id })
-      // .andWhere('show.time_start > :now', { now })
+        // .andWhere('show.time_start > :now', { now })
       .getOne();
       
     if (!result) {

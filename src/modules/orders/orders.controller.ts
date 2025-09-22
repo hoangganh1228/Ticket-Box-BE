@@ -1,9 +1,8 @@
-import { Body, Controller, Get, Param, Post, Query, Req, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Param, Patch, Post, Query, Req, UseGuards } from '@nestjs/common';
 import { OrdersService } from './orders.service';
 import { ProcessPaymentDto } from './dto/payment.dto';
 import { JwtAccessGuard } from '../auth/guards/jwt-access.guard';
 import { OrderByUserDto } from './dto/orderByUser.dto';
-import { PaginationQueryDto } from 'src/common/dto/pagination-query.dto';
 
 @Controller('orders')
 export class OrdersController {
@@ -28,4 +27,8 @@ export class OrdersController {
     return this.ordersService.createPayment(orderNumber, 1, paymentDto);
   }
 
+  @Patch(':orderNumber/cancel')
+  cancelOrder(@Param('orderNumber') orderNumber: string) {
+    return this.ordersService.cancelOrder(orderNumber);
+  }
 }

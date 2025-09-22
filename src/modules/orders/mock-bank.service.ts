@@ -81,6 +81,7 @@ export class MockBankService {
       rate *= 0.8;
     }
 
+    // return Math.max(0.05, rate * 0.3);
     return rate;
   }
 

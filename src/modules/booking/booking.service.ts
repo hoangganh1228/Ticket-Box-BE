@@ -45,23 +45,22 @@ export class BookingService {
     return show;
   }
 
-async createBooking(userId: number, dto: CreateBookingDto, userEmail: string) {
+  async createBooking(userId: number, dto: CreateBookingDto, userEmail: string) {
     this.logger.log(`🎫 Processing booking for user ${userId}, event ${dto.event_id}`);
-
+    console.log('dto', dto);
     try {
-      // Step 1: Validate and check ticket availability using Lua script
       const reservationResult = await this.reserveTicketsForBooking(userId, dto.items);
       if (reservationResult.status !== 'SUCCESS') {
         handleReservationError(reservationResult);
       }
 
       // Step 2: Generate booking ID and create booking record
-      const bookingId = crypto.randomUUID();
+      // const bookingId = crypto.randomUUID();
       const orderNumber = generateOrderNumber();
 
-      // Step 3: Create booking data for queue
+        // Step 3: Create booking data for queue
       const bookingData = {
-        bookingId,
+        // bookingId,
         orderNumber,
         userId,
         items: dto.items,
@@ -75,13 +74,13 @@ async createBooking(userId: number, dto: CreateBookingDto, userEmail: string) {
         expiresAt: new Date(Date.now() + 5 * 60 * 1000).toISOString(), // 5 minutes
       };
 
-      // Step 4: Store booking status in Redis
+        // Step 4: Store booking status in Redis
       await this.redisService.set(`order:${orderNumber}`, bookingData, 300);
 
 
       return {
         status: 'RESERVED',
-        bookingId,
+        // bookingId,
         orderNumber,
         message: 'Tickets reserved successfully. Processing your booking...',
         expiresAt: bookingData.expiresAt
@@ -89,9 +88,6 @@ async createBooking(userId: number, dto: CreateBookingDto, userEmail: string) {
 
     } catch (error) {
       this.logger.error(`❌ Error creating booking:`, error);
-      
-      // await this.releaseReservedTickets(userId, dto.items);
-      
       throw error;
     }
   }
@@ -171,89 +167,85 @@ async createBooking(userId: number, dto: CreateBookingDto, userEmail: string) {
     try {
       await queryRunner.connect();
       await queryRunner.startTransaction();
-
+  
       this.logger.log(`🎫 Processing booking ${bookingData.bookingId} from queue`);
+  
+      const existingOrder = await queryRunner.manager.findOne(Orders, {
+        where: { order_number: bookingData.orderNumber },
+      });
+  
+      if (existingOrder) {
+        this.logger.warn(`⚠️ Order ${bookingData.orderNumber} already exists, skipping creation`);
+        await queryRunner.commitTransaction();
+        return;
+      }
 
-      // Create order
       const order = await queryRunner.manager.save(Orders, {
         order_number: bookingData.orderNumber,
         user_id: bookingData.userId,
         total_amount: bookingData.totalAmount,
-        discount_amount: bookingData.discountAmount,
+        discount_amount: bookingData.discountAmount || 0,
         final_amount: bookingData.finalAmount,
-        status: ORDER_STATUS.PAID,
+        status: ORDER_STATUS.PENDING,
         event_id: bookingData.eventId,
         email: bookingData.email,
+        expires_at: new Date(bookingData.expiresAt),
         created_at: new Date(),
         updated_at: new Date(),
-        expires_at: bookingData.expiresAt,
       });
-      // Create order items and confirm tickets
+
+      console.log('items in booking', bookingData.items);
+
       for (const item of bookingData.items) {
-        const total_price = item.unit_price * item.quantity;
-        // Create order item
+        // Lấy thông tin ticket để có show_id
+        const ticket = await queryRunner.manager.findOne(Tickets, {
+          where: { id: item.ticket_id },
+          relations: ['show']
+        });
+  
+        if (!ticket) {
+          throw new Error(`Ticket with ID ${item.ticket_id} not found`);
+        }
+  
+        const totalPrice = item.unit_price * item.quantity;
+        const finalPrice = totalPrice - (item.discount_amount || 0);
+  
         await queryRunner.manager.save(OrderItems, {
           order_id: order.id,
           ticket_id: item.ticket_id,
-          show_id: item.show_id,
+          show_id: ticket.show_id,
           quantity: item.quantity,
           unit_price: item.unit_price,
-          total_price: total_price,
-          discount_amount: item.discount_amount,
-          special_requests: item.special_requests,
+          total_price: totalPrice,
+          discount_amount: item.discount_amount || 0,
+          final_price: finalPrice,
+          special_requests: item.special_requests || null,
+          seat_id: item.seat_id || null,
           created_at: new Date(),
           updated_at: new Date(),
         });
-
-        const res = await queryRunner.manager
-          .createQueryBuilder()
-          .update(Tickets)
-          .set({ total_ticket: () => `total_ticket - ${item.quantity}` })
-          .where('id = :id AND total_ticket >= :qty', { id: item.ticket_id, qty: item.quantity })
-          .execute();
-
-        if (res.affected === 0) {
-          throw new Error(`Not enough ticket quantity in DB for ticket ${item.ticket_id}`);
-        }
-        
-      }
-
-      if (bookingData.paymentInfo) {
-        const p = bookingData.paymentInfo;
-        await queryRunner.manager.save(Payments, {
-          user_id: bookingData.userId,
-          order_id: order.id,
-          amount: p.amount ?? bookingData.totalAmount,
-          currency: p.currency ?? 'VND',
-          provider: p.provider ?? 'UNKNOWN',
-          method: p.method as PAYMENT_METHOD,
-          status: (p.status as PAYMENT_STATUS) ?? PAYMENT_STATUS.SUCCEEDED,
-          transaction_id: p.transactionId ?? '',
-          failure_msg: p.failureReason ?? '',
-          created_at: new Date(),
-          updated_at: new Date(),
-        });
-      }
   
-      await queryRunner.commitTransaction();
-      this.logger.log(`✅ Booking ${bookingData.bookingId} processed successfully, Order ID: ${order.id}`);
-      this.notificationsGateway.notifyBookingConfirmed(bookingData.userId, { 
-        bookingId: bookingData.bookingId, 
-        orderId: order.id 
+        this.logger.log(`✅ Order item created for ticket ${item.ticket_id}, quantity: ${item.quantity}`);
+      }
+
+      await queryRunner.manager.save(Payments, {
+        user_id: bookingData.userId,
+        order_id: order.id,
+        amount: bookingData.finalAmount,
+        currency: bookingData.paymentInfo?.currency ?? 'VND',
+        provider: bookingData.paymentInfo?.provider ?? 'UNKNOWN',
+        method: (bookingData.paymentInfo?.method as PAYMENT_METHOD) ?? PAYMENT_METHOD.CARD,
+        status: PAYMENT_STATUS.PENDING,
+        transaction_id: bookingData.paymentInfo?.transactionId ?? '',
+        failure_msg: '',
+        created_at: new Date(),
+        updated_at: new Date(),
       });
-
-      // Confirm Redis: delete reserved/lock (no refund)
-      for (const item of bookingData.items) {
-        await this.redisService.confirmReservation(item.ticket_id, bookingData.userId, item.quantity);
-      }   
-
+      await queryRunner.commitTransaction();
+      this.logger.log(`🎉 Booking ${bookingData.bookingId} processed successfully - Order ${order.id} created with PENDING status`);
     } catch (error) {
       await queryRunner.rollbackTransaction();
       this.logger.error(`❌ Error processing booking ${bookingData.bookingId}:`, error);
-      
-      // Release reserved tickets on error
-      await this.releaseReservedTickets(bookingData.userId, bookingData.items);
-      
       throw error;
     } finally {
       await queryRunner.release();

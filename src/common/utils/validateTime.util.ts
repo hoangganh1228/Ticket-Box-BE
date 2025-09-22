@@ -29,7 +29,6 @@ export function validateTicketQuantities(
   maxTicket: number | undefined,
   totalTicket: number
 ) {
-  // total_ticket đã được @Min(1) ở DTO, nhưng vẫn phòng vệ
   if (typeof totalTicket !== 'number' || totalTicket < 1) {
     throw new BadRequestException(`total_ticket must be a positive number`);
   }
