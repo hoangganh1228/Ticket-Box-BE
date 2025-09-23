@@ -13,9 +13,9 @@ import { PaymentEvent } from 'src/database/entities/PaymentEvent';
 import { PaymentEventRepository } from './repositories/payment-event.repository';
 import { CloudinaryModule } from 'src/common/cloudinary/cloudinary.module';
 import { FileUploadService } from 'src/common/services/file-upload.service';
-import { UsersModule } from '../users/users.module';
 import { EventRolePermissionModule } from '../event-role-permission/event-role-permission.module';
 import { EventMembershipModule } from '../event-membership/event-membership.module';
+import { UserModule } from '../user/user.module';
 
 
 @Module({
@@ -24,7 +24,7 @@ import { EventMembershipModule } from '../event-membership/event-membership.modu
     CloudinaryModule,
     CategoriesModule,
     RolesModule,
-    UsersModule,
+    UserModule,
     forwardRef(() => EventRolePermissionModule),
     forwardRef(() => EventMembershipModule),
   ],

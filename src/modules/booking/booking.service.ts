@@ -47,7 +47,6 @@ export class BookingService {
 
   async createBooking(userId: number, dto: CreateBookingDto, userEmail: string) {
     this.logger.log(`🎫 Processing booking for user ${userId}, event ${dto.event_id}`);
-    console.log('dto', dto);
     try {
       const reservationResult = await this.reserveTicketsForBooking(userId, dto.items);
       if (reservationResult.status !== 'SUCCESS') {
@@ -63,6 +62,7 @@ export class BookingService {
         // bookingId,
         orderNumber,
         userId,
+        showId: dto.showId,
         items: dto.items,
         totalAmount: this.calculateTotalAmount(dto.items),
         discountAmount: dto.discount_amount,
@@ -186,6 +186,7 @@ export class BookingService {
         total_amount: bookingData.totalAmount,
         discount_amount: bookingData.discountAmount || 0,
         final_amount: bookingData.finalAmount,
+        show_id: bookingData.showId,
         status: ORDER_STATUS.PENDING,
         event_id: bookingData.eventId,
         email: bookingData.email,

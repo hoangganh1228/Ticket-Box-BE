@@ -1,9 +1,10 @@
 import { Body, Controller, Get, Post, Query, Req, Res } from '@nestjs/common';
 import { PaymentsGatewayService } from './payments-gateway.service';
+import { vnpConfig } from 'src/config/vnpay.config';
 
 @Controller('payments-gateway')
 export class PaymentsGatewayController {
-	constructor(private readonly paymentsGatewayService: PaymentsGatewayService) {}
+	constructor(private readonly paymentsGatewayService: PaymentsGatewayService) { }
 
 	@Post('momo/create')
 	async createMomo(@Body() body: any, @Req() req: any) {
@@ -20,7 +21,9 @@ export class PaymentsGatewayController {
 
 	@Get('momo/return')
 	async momoReturn(@Query() query: any, @Res() res: any) {
-		return res.redirect(302, 'http://localhost:3001/');
+		const { eventId, showId, orderCode } = query;
+		//events/${eventId}/bookings/${showId}/${orderCode}
+		return res.redirect(302, `${vnpConfig.frontend_Success_Url}/my-tickets`);
 	}
 
 	@Post('momo/webhook')

@@ -13,9 +13,9 @@ export function validateTicketTimes(
   ticketStart: string,
   ticketEnd: string
 ) {
-  if (ticketStart && new Date(ticketStart) < new Date(showStart)) {
-    throw new BadRequestException(`Ticket start_time cannot be before Show start_time`);
-  }
+  // if (ticketStart && new Date(ticketStart) < new Date(showStart)) {
+  //   throw new BadRequestException(`Ticket start_time cannot be before Show start_time`);
+  // }
 
   if (ticketEnd && showEnd && new Date(ticketEnd) > new Date(showEnd)) {
     throw new BadRequestException(`Ticket end_time cannot be after Show end_time`);

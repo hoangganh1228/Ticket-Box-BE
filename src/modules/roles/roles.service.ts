@@ -10,7 +10,7 @@ import { CreateRoleDto } from './dto/create-role.dto';
 import { PaginationQueryDto } from '../../common/dto/pagination-query.dto';
 import { responseCustomize } from '../../common/utils/responseCustomize';
 import { UpdateRoleDto } from './dto/update-role.dto';
-import { UsersRepository } from '../users/users.repository';
+import { UserRepository } from '../user/user.repo';
 
 @Injectable()
 export class RolesService extends BaseService<Roles> {
@@ -18,7 +18,7 @@ export class RolesService extends BaseService<Roles> {
     private readonly roleRepo: RoleRepo,
     private readonly permissionRepo: PermissionRepo,
     private readonly userRolePermissionsRepository: UserRolePermissionsRepository,
-    private readonly userRepo: UsersRepository,
+    private readonly userRepo: UserRepository,
   ) {
     super(roleRepo);
   }

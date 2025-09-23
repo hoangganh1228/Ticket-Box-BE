@@ -15,7 +15,6 @@ import { VENUE_TYPE } from '../../common/enums/venue_type.enum';
 import { EventMemberships } from './EventMemberships';
 import { ApprovalStatus } from '../../common/enums/event.enum';
 import { BaseEntity } from '../../common/base/base.entity';
-import { Carts } from './Carts';
 
 @Entity('events')
 export class Events extends BaseEntity {
@@ -115,7 +114,4 @@ export class Events extends BaseEntity {
 
   @OneToMany(() => EventMemberships, (membership) => membership.event)
   eventMemberships: EventMemberships[];
-
-  @OneToMany(() => Carts, (cart) => cart.event)
-  carts: Carts[];
 }

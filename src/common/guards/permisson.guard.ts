@@ -9,15 +9,15 @@ import { PERMISSION_KEY } from '../decorators/permission.decorator';
 import { JwtPayload } from '../../modules/auth/types/jwt-payload';
 import { RolesService } from '../../modules/roles/roles.service';
 import { PermissionMetadata } from '../interfaces/permission.interface';
-import { UsersService } from '../../modules/users/users.service';
 import { isAdminOrSuperAdmin } from '../helpers/role';
+import { UserService } from 'src/modules/user/user.service';
 
 @Injectable()
 export class PermissionsGuard implements CanActivate {
   constructor(
     private readonly reflector: Reflector,
     private readonly roleService: RolesService,
-    private readonly userService: UsersService,
+    private readonly userService: UserService,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {

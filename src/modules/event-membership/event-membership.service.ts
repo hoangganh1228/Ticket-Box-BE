@@ -4,16 +4,16 @@ import { EventMemberships } from 'src/database/entities/EventMemberships';
 import { BaseService } from 'src/common/base/base.service';
 import { EventMembershipRepository } from './event-membership.repository';
 import { EventsService } from '../events/events.service';
-import { UsersService } from '../users/users.service';
 import { EventRoleService } from '../event-role/event-role.service';
 import { UpdateEventMembershipDto } from './dto/update-event-membership.dto';
+import { UserService } from '../user/user.service';
 
 @Injectable()
 export class EventMembershipService extends BaseService<EventMemberships> {
   constructor(
     private readonly eventMembershipRepo: EventMembershipRepository,
     private readonly eventService: EventsService,
-    private readonly userService: UsersService,
+    private readonly userService: UserService,
     private readonly eventRoleService: EventRoleService,
   ) {
     super(eventMembershipRepo);

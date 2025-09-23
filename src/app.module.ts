@@ -6,7 +6,6 @@ import {
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { DatabaseModule } from './database/database.module';
-import { UsersModule } from './modules/users/users.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { RequestIdMiddleware } from './common/middleware/request-id.middleware';
 import { LoggerMiddleware } from './common/middleware/logger.middleware';
@@ -36,8 +35,6 @@ import securityConfig from './config/security.config';
 import { SecurityModule } from './modules/security/security.module';
 import { PaymentsGatewayModule } from './modules/payments-gateway/payments-gateway.module';
 import paymentsConfig from './config/payments.config';
-import { CartModule } from './modules/cart/cart.module';
-import { CartItemModule } from './modules/cart-item/cart-item.module';
 import { PaymentMethodModule } from './modules/payment-method/payment-method.module';
 import { UserModule } from './modules/user/user.module';
 import { OrderModule } from './modules/order/order.module';
@@ -51,13 +48,13 @@ import { PaymentTransactionModule } from './modules/payment-transaction/payment-
       envFilePath: ['.env'],
       load: [cloudinaryConfig, redisConfig, securityConfig, paymentsConfig],
     }),
+    ScheduleModule.forRoot(),
     UserRolePermissionModule,
     BookingModule,
     NotificationsModule,
     OrdersModule,
     ScheduleModule,
     DatabaseModule,
-    UsersModule,
     AuthModule,
     CategoriesModule,
     EventsModule,
@@ -72,8 +69,6 @@ import { PaymentTransactionModule } from './modules/payment-transaction/payment-
     ShowsModule,
     TicketsModule,
     CloudinaryModule,
-    CartModule,
-    CartItemModule,
     PaymentMethodModule,
     UserModule,
     OrderModule,

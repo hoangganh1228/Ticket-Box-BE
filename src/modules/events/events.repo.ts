@@ -212,11 +212,6 @@ export class EventRepository extends BaseRepository<Events> {
       )
       .getMany();
 
-<<<<<<< HEAD
-=======
-    console.log('events',events);
-    
->>>>>>> ee9f9be25547678c333ea67391c0a14e01f1d9b2
     return events.map((event) => ({
       id: event.id,
       name: event.name,
@@ -314,12 +309,7 @@ export class EventRepository extends BaseRepository<Events> {
         'setting.link AS deeplink',
       ])
       .skip(skip)
-<<<<<<< HEAD
       .take(limit)
-=======
-      .take(limit);
->>>>>>> ee9f9be25547678c333ea67391c0a14e01f1d9b2
-
     if (q) {
       qb.where('LOWER(event.name) LIKE LOWER(:name)', { name: `%${q}%` });
     } else if (cate) {
@@ -358,17 +348,10 @@ export class EventRepository extends BaseRepository<Events> {
     const futureShows = event.shows.filter((s) => new Date(s.time_start) > now);
     const nearestShow = futureShows.length
       ? futureShows.reduce(
-<<<<<<< HEAD
         (nearest, s) =>
           new Date(s.time_start) < new Date(nearest.time_start) ? s : nearest,
         futureShows[0],
       )
-=======
-          (nearest, s) =>
-            new Date(s.time_start) < new Date(nearest.time_start) ? s : nearest,
-          futureShows[0],
-        )
->>>>>>> ee9f9be25547678c333ea67391c0a14e01f1d9b2
       : null;
 
     return {

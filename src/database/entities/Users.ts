@@ -14,6 +14,7 @@ import { USER_GENDER } from '../../common/enums/user.enum';
 import { Exclude } from 'class-transformer';
 import { Roles } from './Roles';
 import { BaseEntity } from '../../common/base/base.entity';
+import { PaymentTransactions } from './PaymentTransaction';
 
 @Entity('users')
 export class Users extends BaseEntity {
@@ -63,4 +64,8 @@ export class Users extends BaseEntity {
 
   @OneToMany(() => Events, (event) => event.created_by)
   createdEvents: Events[];
+  @OneToMany(() => Payments, (payment) => payment.user)
+  payments: Payments[];
+  @OneToMany(() => PaymentTransactions, (payment_transaction) => payment_transaction.user)
+  payment_transactions: PaymentTransactions[];
 }

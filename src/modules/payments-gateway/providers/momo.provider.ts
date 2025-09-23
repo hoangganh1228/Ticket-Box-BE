@@ -31,6 +31,8 @@ export class MomoProvider implements PaymentProvider {
     const extraData = '';
     const lang = 'vi';
 
+    const {EventId, ShowId} = input;
+
     const rawSignature =
       `accessKey=${accessKey}` +
       `&amount=${amount}` +

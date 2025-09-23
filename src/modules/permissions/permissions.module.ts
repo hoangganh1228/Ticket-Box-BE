@@ -6,14 +6,14 @@ import { Permissions } from '../../database/entities/Permissions';
 import { DiscoveryModule, Reflector } from '@nestjs/core';
 import { PermissionRepo } from './permission.repo';
 import { RolesModule } from '../roles/roles.module';
-import { UsersModule } from '../users/users.module';
+import { UserModule } from '../user/user.module';
 
 @Module({
   imports: [
     TypeOrmModule.forFeature([Permissions]), 
     DiscoveryModule,
     forwardRef(() => RolesModule),
-    forwardRef(() => UsersModule),
+    forwardRef(() => UserModule),
   ],
   controllers: [PermissionsController],
   providers: [PermissionsService, Reflector, PermissionRepo],

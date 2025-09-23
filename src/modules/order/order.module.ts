@@ -4,20 +4,19 @@ import { OrderController } from './order.controller';
 import { OrderRepository } from './order.repo';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { Orders } from 'src/database/entities/Orders';
-import { CartModule } from '../cart/cart.module';
 import { PaymentMethodModule } from '../payment-method/payment-method.module';
 import { PaymentTransactionModule } from '../payment-transaction/payment-transaction.module';
-import { CartItemModule } from '../cart-item/cart-item.module';
+import { AuthModule } from '../auth/auth.module';
+import { JwtService } from '@nestjs/jwt';
 
 @Module({
   imports : [TypeOrmModule.forFeature([Orders]),
-  CartModule,
   PaymentMethodModule,
   PaymentTransactionModule,
-  CartItemModule,
+  AuthModule
   ],
   controllers: [OrderController],
-  providers: [OrderService, OrderRepository],
+  providers: [OrderService, OrderRepository, JwtService],
   exports : [OrderService, OrderRepository]
 })
 export class OrderModule {}

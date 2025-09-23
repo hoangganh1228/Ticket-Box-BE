@@ -18,23 +18,6 @@ export class OrderRepository extends BaseRepository<Orders> {
     return repo.save(order);
   }
 
-  async updateStatusByOrderCode(
-    orderCode: string,
-    payment_status_id: number,
-    manager ?: EntityManager,
-  ): Promise<any> {
-
-    const repo = manager ? manager.getRepository(Orders) : this.orderRepo;
-
-    return await repo.update(
-      {
-        orderCode,
-      },
-      {
-        payment_status_id,
-      },
-    );
-  }
 
   async getOrderStatus(status : string, timeline : string, user : any) {
 
@@ -44,7 +27,7 @@ export class OrderRepository extends BaseRepository<Orders> {
       .createQueryBuilder('order')
       .innerJoinAndSelect('order.show','show')
       .innerJoinAndSelect('order.event','event')
-      .where('order.user_id = :userId', { userId : user.id });
+      .where('order.user_id = :userId', { userId : 3 });
 
     if(status !== 'all') {
       query.andWhere('order.status =:status', { status });

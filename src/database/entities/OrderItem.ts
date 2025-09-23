@@ -25,11 +25,11 @@ export class OrderItems extends BaseEntity {
     @Column({ type: 'int', default: 1 })
     quantity: number;           
 
-    @ManyToOne(() => Orders, (order) => order.order_items)
+    @ManyToOne(() => Orders, (order) => order.orderItems)
     @JoinColumn({ name: 'order_id' })
     order: Orders;
 
-    @ManyToOne(() => Tickets, (ticket) => ticket.orderItem)
+    @ManyToOne(() => Tickets, (ticket) => ticket.orderItems)
     @JoinColumn({ name : 'ticket_id' })
     ticket : Tickets;
 

@@ -51,8 +51,7 @@ export class Tickets extends BaseEntity {
   @ManyToOne(() => Shows, (show) => show.tickets)
   @JoinColumn({ name: 'show_id' })
   show: Shows;
-  
+
   @OneToMany(() => OrderItems, (orderItem) => orderItem.ticket)
   orderItems: OrderItems[];
-
 }

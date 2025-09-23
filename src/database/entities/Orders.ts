@@ -13,6 +13,9 @@ import { ORDER_STATUS } from '../../common/enums/order_status.enum';
 import { Payments } from './Payments';
 import { OrderItems } from './OrderItems';
 import { BaseEntity } from '../../common/base/base.entity';
+import { PaymentMethod } from './PaymentMethod';
+import { PaymentStatus } from './PaymentStatus';
+import { Shows } from './Shows';
 
 @Entity('orders')
 export class Orders extends BaseEntity {
@@ -25,7 +28,8 @@ export class Orders extends BaseEntity {
 
   @Column()
   event_id: number;
-
+  @Column()
+  show_id: number;
   @Column({ length: 30, nullable: true })
   phone: string;
 
@@ -82,4 +86,15 @@ export class Orders extends BaseEntity {
   @OneToMany(() => Payments, (payment) => payment.order)
   payments: Payments[];
 
+  @ManyToOne(() => PaymentMethod, (payment_method) => payment_method.orders)
+  @JoinColumn({ name: 'payment_method_id' })
+  payment_method: PaymentMethod;
+
+  @ManyToOne(() => PaymentStatus, (payment_status) => payment_status.orders)
+  @JoinColumn({ name: 'payment_status_id' })
+  payment_status: PaymentStatus;
+
+  @ManyToOne(() => Shows, (show) => show.orders)
+  @JoinColumn({ name: 'show_id' })
+  show: Shows;
 }
