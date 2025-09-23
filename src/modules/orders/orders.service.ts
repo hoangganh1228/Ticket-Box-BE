@@ -24,7 +24,6 @@ export class OrdersService {
     private readonly mockBankService: MockBankService,
     private readonly redisService: RedisService,
     private readonly rabbitmqService: RabbitmqService,
-    private readonly notificationsGateway: NotificationsGateway,
     private readonly dataSource: DataSource,
     @Inject(forwardRef(() => PaymentsGatewayService))
     private readonly paymentsGatewayService: PaymentsGatewayService
@@ -145,6 +144,7 @@ export class OrdersService {
 
   }
   }
+  
   private async waitForOrderCreated(orderNumber: string, timeoutMs: number): Promise<void> {
     const startTime = Date.now();
     
@@ -194,8 +194,6 @@ export class OrdersService {
               status: payload.paymentInfo.status,
               transaction_id: payload.paymentInfo.transactionId,
               failure_msg: payload.paymentInfo.failureReason,
-              // bank_reference: payload.paymentInfo.bankReference,
-              // processing_time: payload.paymentInfo.processingTime,
               updated_at: new Date(),
             }
           );
