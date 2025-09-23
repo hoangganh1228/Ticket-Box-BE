@@ -28,8 +28,6 @@ export class Orders extends BaseEntity {
 
   @Column()
   event_id: number;
-  @Column()
-  show_id: number;
   @Column({ length: 30, nullable: true })
   phone: string;
 
@@ -93,8 +91,4 @@ export class Orders extends BaseEntity {
   @ManyToOne(() => PaymentStatus, (payment_status) => payment_status.orders)
   @JoinColumn({ name: 'payment_status_id' })
   payment_status: PaymentStatus;
-
-  @ManyToOne(() => Shows, (show) => show.orders)
-  @JoinColumn({ name: 'show_id' })
-  show: Shows;
 }

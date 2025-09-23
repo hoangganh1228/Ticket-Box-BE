@@ -5,7 +5,6 @@ import { JwtPayload } from '../types/jwt-payload';
 import { Request } from 'express';
 import { StrategyOptionsWithRequest } from 'passport-jwt';
 import { ConfigService } from '@nestjs/config';
-import { jwtConstants } from 'src/common/constants/constants';
 
 @Injectable()
 export class JwtRefreshStrategy extends PassportStrategy(Strategy, 'jwt-refresh') {
@@ -14,7 +13,7 @@ export class JwtRefreshStrategy extends PassportStrategy(Strategy, 'jwt-refresh'
       jwtFromRequest: ExtractJwt.fromExtractors([
         (req) => req?.cookies?.refresh_token || null,             // get refresh_token from cookie
       ]),
-      secretOrKey: jwtConstants.secret,
+      secretOrKey: config.get<string>('JWT_SECRET'),
       passReqToCallback: true,
     } as StrategyOptionsWithRequest);                            // Decode token and check, if it pass call validate function
   }

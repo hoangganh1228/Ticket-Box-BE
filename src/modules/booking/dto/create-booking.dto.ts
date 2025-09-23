@@ -35,11 +35,6 @@ export class CreateBookingDto {
   @IsPositive()
   userId?: number;
 
-  @IsOptional()
-  @IsNumber()
-  @IsPositive()
-  showId?: number;
-
   @IsNumber()
   @IsPositive()
   event_id: number;        

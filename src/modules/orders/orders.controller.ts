@@ -23,8 +23,10 @@ export class OrdersController {
   }
 
   @Post(':orderNumber/payment')
+  @UseGuards(JwtAccessGuard)
   createPayment(@Param('orderNumber') orderNumber: string, @Req() req: any, @Body() paymentDto: ProcessPaymentDto) {
-    return this.ordersService.createPayment(orderNumber, 1, paymentDto);
+    const userId = req.user.sub;
+    return this.ordersService.createPayment(orderNumber, userId, paymentDto);
   }
 
   @Patch(':orderNumber/cancel')

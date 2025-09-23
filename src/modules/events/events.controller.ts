@@ -20,7 +20,7 @@ export class EventsController {
     private readonly eventsService: EventsService,
     private readonly fileUploadService: FileUploadService,
     private readonly redisService: RedisService,
-  ) {}
+  ) { }
 
   //danh sách event theo danh mục
   @Get('discovery/categories')
@@ -62,6 +62,7 @@ export class EventsController {
       { name: 'org_thumbnail', maxCount: 1 },
     ]),
   )
+  @UseGuards(JwtAccessGuard)
   // @UseGuards(JwtAccessGuard, PermissionsGuard)
   @PermissionRoute(PERMISSION_CODE.CREATE_EVENT, 'events', 'POST', 'Create event')
   async create(
@@ -78,7 +79,9 @@ export class EventsController {
     // const user = req.user;
 
     Object.assign(createEventDto, uploadedFiles);
-    return this.eventsService.createWithOwner(3, createEventDto);
+    const userId = req.user.sub;
+
+    return this.eventsService.createWithOwner(userId, createEventDto);
   }
 
 
@@ -203,7 +206,7 @@ export class EventsController {
     // Test set/get
     await this.redisService.set('test:key', { message: 'Hello Redis!' }, 60);
     const value = await this.redisService.get('test:key');
-    
+
     return {
       message: 'Redis test completed',
       setValue: { message: 'Hello Redis!' },

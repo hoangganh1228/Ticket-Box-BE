@@ -6,7 +6,7 @@ import axios from 'axios';
 
 @Injectable()
 export class MomoProvider implements PaymentProvider {
-  constructor(private readonly config: ConfigService) {}
+  constructor(private readonly config: ConfigService) { }
   getName(): 'momo' {
     return 'momo';
   }
@@ -31,7 +31,9 @@ export class MomoProvider implements PaymentProvider {
     const extraData = '';
     const lang = 'vi';
 
-    const {EventId, ShowId} = input;
+    const { EventId, ShowId } = input;
+    console.log('EventId, ShowId', EventId, ShowId);
+    const redirectUrlWithParams = `${redirectUrl}?eventId=${EventId}&showId=${ShowId}&orderCode=${orderId}`;
 
     const rawSignature =
       `accessKey=${accessKey}` +
@@ -41,7 +43,7 @@ export class MomoProvider implements PaymentProvider {
       `&orderId=${orderId}` +
       `&orderInfo=${orderInfo}` +
       `&partnerCode=${partnerCode}` +
-      `&redirectUrl=${encodeURI(redirectUrl)}` +
+      `&redirectUrl=${redirectUrlWithParams}` +
       `&requestId=${requestId}` +
       `&requestType=${requestType}`;
 
@@ -56,7 +58,7 @@ export class MomoProvider implements PaymentProvider {
       amount,
       orderId,
       orderInfo,
-      redirectUrl,
+      redirectUrl: redirectUrlWithParams,
       ipnUrl,
       lang,
       requestType,
@@ -64,8 +66,6 @@ export class MomoProvider implements PaymentProvider {
       extraData,
       signature,
     };
-
-    console.log('reqBody', reqBody);
 
     const { data } = await axios.post(endpoint, reqBody, {
       headers: { 'Content-Type': 'application/json' },

@@ -51,6 +51,7 @@ export class OrdersService {
 
   async createPayment(orderNumber: string, userId: number, paymentDto: ProcessPaymentDto) {
     const { currency, method, provider, EventId, ShowId } = paymentDto;
+    
     const cacheKey = `order:${orderNumber}`;
     const order = await this.redisService.get<any>(cacheKey);
     if (!order) throw new NotFoundException('Order not found in cache');
@@ -341,6 +342,6 @@ export class OrdersService {
 
 
 
-    return this.ordersRepository.getMyTickets(1, statusOrder, compareTime, date);
+    return this.ordersRepository.getMyTickets(userId, statusOrder, compareTime, date);
   }
 }

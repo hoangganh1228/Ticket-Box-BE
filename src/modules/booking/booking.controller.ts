@@ -7,14 +7,15 @@ import { ProcessPaymentDto } from '../orders/dto/payment.dto';
 @Controller('events/:eventId')
 // @UseGuards(JwtAccessGuard)
 export class BookingController {
-  constructor(private readonly bookingService: BookingService) {}
-  
+  constructor(private readonly bookingService: BookingService) { }
+
   @Get('booking/:showId')
   async getBooking(@Param('showId', ParseIntPipe) showId: number) {
     return this.bookingService.getInfoShow(showId);
   }
 
   @Post('booking')
+  @UseGuards(JwtAccessGuard)
   async createBooking(@Req() req: any, @Body() dto: CreateBookingDto) {
     const userId = req.user?.sub ?? dto.userId ?? 1; // Fallback for testing
     const userEmail = req.user?.email ?? dto.email ?? "test@example.com";

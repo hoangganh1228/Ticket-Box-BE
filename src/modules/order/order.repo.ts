@@ -25,8 +25,8 @@ export class OrderRepository extends BaseRepository<Orders> {
 
     const query = await this.orderRepo
       .createQueryBuilder('order')
-      .innerJoinAndSelect('order.show','show')
       .innerJoinAndSelect('order.event','event')
+      .innerJoinAndSelect('event.show','show')
       .where('order.user_id = :userId', { userId : 3 });
 
     if(status !== 'all') {

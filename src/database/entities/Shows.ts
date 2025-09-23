@@ -34,6 +34,4 @@ export class Shows extends BaseEntity {
 
   @OneToMany(() => OrderItems, (orderItem) => orderItem.show)
   orderItems: OrderItems[];
-  @OneToMany(() => Orders, (order) => order.show)
-  orders: Orders[];
 }
