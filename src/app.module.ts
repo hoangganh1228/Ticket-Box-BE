@@ -37,11 +37,13 @@ import { PaymentsGatewayModule } from './modules/payments-gateway/payments-gatew
 import paymentsConfig from './config/payments.config';
 import { PaymentMethodModule } from './modules/payment-method/payment-method.module';
 import { UserModule } from './modules/user/user.module';
-import { OrderModule } from './modules/order/order.module';
 import { OrderItemModule } from './modules/order-item/order-item.module';
 import { PaymentTransactionModule } from './modules/payment-transaction/payment-transaction.module';
+import { ServeStaticModule } from '@nestjs/serve-static';
+import { join } from 'path';
 
 @Module({
+
   imports: [
     ConfigModule.forRoot({
       isGlobal: true,
@@ -71,7 +73,6 @@ import { PaymentTransactionModule } from './modules/payment-transaction/payment-
     CloudinaryModule,
     PaymentMethodModule,
     UserModule,
-    OrderModule,
     OrderItemModule,
     PaymentTransactionModule,
   ],

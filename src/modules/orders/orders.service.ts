@@ -344,4 +344,7 @@ export class OrdersService {
 
     return this.ordersRepository.getMyTickets(userId, statusOrder, compareTime, date);
   }
+   async getOrderStatus (status : string, timeline : string, user : any) {
+    return this.ordersRepository.getOrderStatus(status, timeline, user);
+  }
 }

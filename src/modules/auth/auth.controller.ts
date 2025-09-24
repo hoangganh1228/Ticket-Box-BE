@@ -20,7 +20,6 @@ import { UserService } from '../user/user.service';
 export class AuthController {
   constructor(
     private auth: AuthService,
-    private users: UserService,
   ) { }
 
   @HttpCode(201)
@@ -35,7 +34,6 @@ export class AuthController {
     @Body() dto: LoginDto,
     @Res({ passthrough: true }) res: Response,
   ) {
-    // passthrough: true keep format resoponse if use  res.setHeade/res.cookie/res.status
     const user = await this.auth.validateUser(dto.email, dto.password);
 
     const { access_token, refresh_token } = this.auth.signTokens(user);

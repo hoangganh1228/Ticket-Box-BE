@@ -11,7 +11,7 @@ export class UserRepository extends BaseRepository<Users> {
         super(userRepo);
     }
 
-    async uploadProfile(userId : number, avatarPath : string, body : any) {
+    async uploadProfile(userId : number, avatarPath : string | null, body : any) {
         await this.userRepo.update(userId, { avatar : avatarPath, ...body });
         return this.userRepo.findOne({ where: { id: userId } });
     }

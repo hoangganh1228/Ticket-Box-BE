@@ -13,7 +13,7 @@ export class UserService extends BaseService<Users> {
   async findByEmail(email: string): Promise<Users | null> {
     return this.userRepo.findOne({ where: { email } });
   }
-  async uploadProfile(userId: number, avatarPath: string, body: any) {
+  async uploadProfile(userId: number, avatarPath: string | null, body: any) {
     return this.userRepo.uploadProfile(userId, avatarPath, body);
   }
 }

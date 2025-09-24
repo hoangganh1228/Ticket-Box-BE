@@ -22,7 +22,6 @@ export class PaymentsGatewayController {
 	@Get('momo/return')
 	async momoReturn(@Query() query: any, @Res() res: any) {
 		const { eventId, showId, orderCode } = query;
-		//events/${eventId}/bookings/${showId}/${orderCode}
 		return res.redirect(302, `${vnpConfig.frontend_Success_Url}/events/${eventId}/bookings/${showId}/${orderCode}`);
 	}
 

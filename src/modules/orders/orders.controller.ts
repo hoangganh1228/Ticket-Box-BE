@@ -33,4 +33,13 @@ export class OrdersController {
   cancelOrder(@Param('orderNumber') orderNumber: string) {
     return this.ordersService.cancelOrder(orderNumber);
   }
+  @Get()
+  async getOrderStatus(
+    @Query('status') status: string,
+    @Query('timeline') timeline: string,
+    @Req() req: Request,
+  ) {
+    const user = req['user'];
+    return this.ordersService.getOrderStatus(status, timeline, user);
+  }
 }
