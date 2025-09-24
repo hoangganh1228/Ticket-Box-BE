@@ -21,15 +21,12 @@ export class AuthController {
   constructor(
     private auth: AuthService,
     private users: UserService,
-  ) {}
+  ) { }
 
+  @HttpCode(201)
   @Post('register')
   async register(@Body() dto: RegisterDto) {
-    const user = await this.users.create({
-      email: dto.email,
-      password: dto.password,
-    });
-    return { id: user.id, email: user.email };
+    return this.auth.register(dto);
   }
 
   @HttpCode(200)
@@ -40,7 +37,7 @@ export class AuthController {
   ) {
     // passthrough: true keep format resoponse if use  res.setHeade/res.cookie/res.status
     const user = await this.auth.validateUser(dto.email, dto.password);
-    
+
     const { access_token, refresh_token } = this.auth.signTokens(user);
 
     res.cookie('refresh_token', refresh_token, {
@@ -52,7 +49,7 @@ export class AuthController {
     return { access_token, refresh_token, user };
   }
 
-  // @UseGuards(JwtRefreshGuard)
+  @UseGuards(JwtRefreshGuard)
   @Post('refresh')
   refresh(@Req() req: any, @Res({ passthrough: true }) res: Response) {
     const payload = req.user;
