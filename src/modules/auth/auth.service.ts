@@ -36,4 +36,17 @@ export class AuthService {
     });
     return { access_token, refresh_token };
   }
+
+  async register(dto: { email: string; password: string }) {
+    const existingUser = await this.usersService.findByEmail(dto.email);
+    if (existingUser) {
+      throw new UnauthorizedException('Email already in use');
+    }
+    const hashedPassword = await bcrypt.hash(dto.password, 10);
+    const newUser = await this.usersService.create({
+      email: dto.email,
+      password: hashedPassword,
+    });
+    return newUser;
+  }
 }
