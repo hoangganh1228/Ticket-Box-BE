@@ -17,6 +17,11 @@ export class OrdersRepository extends BaseRepository<Orders> {
   async findByOrderNumber(orderNumber: string) {
     return this.repository.findOne({ where: { order_number: orderNumber } });
   }
+
+  async findByOrderNumberWithEvent(orderNumber: string) {
+    return this.repository.findOne({ where: { order_number: orderNumber }, relations: ['event'] });
+  }
+
   // get my-ticket
   async getMyTickets(
     userId: number,

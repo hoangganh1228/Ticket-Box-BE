@@ -22,6 +22,11 @@ export class OrdersController {
     return this.ordersService.getOrder(orderNumber);
   }
 
+  @Get(':orderNumber/cache')
+  getOrderFromCache(@Param('orderNumber') orderNumber: string) {
+    return this.ordersService.getOrderFromCache(orderNumber);
+  }
+
   @Post(':orderNumber/payment')
   @UseGuards(JwtAccessGuard)
   createPayment(@Param('orderNumber') orderNumber: string, @Req() req: any, @Body() paymentDto: ProcessPaymentDto) {

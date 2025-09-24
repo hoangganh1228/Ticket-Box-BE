@@ -23,7 +23,6 @@ export class OrdersService {
     private readonly paymentsRepository: PaymentsRepository,
     private readonly redisService: RedisService,
     private readonly rabbitmqService: RabbitmqService,
-    private readonly eventREpo: EventRepository,
     private readonly dataSource: DataSource,
     @Inject(forwardRef(() => PaymentsGatewayService))
     private readonly paymentsGatewayService: PaymentsGatewayService
@@ -31,17 +30,15 @@ export class OrdersService {
   ) { }
 
   async getOrder(orderNumber: string) {
-    const cached = await this.redisService.get<any>(`order:${orderNumber}`);
-    const { eventId } = cached || {};
-    const event = eventId ? await this.eventREpo.findOne({
-      where: { id: eventId },
-    }) : null;
-    if (event) {
-      cached.eventName = event.name;
-    }
+    const order = await this.ordersRepository.findByOrderNumberWithEvent(orderNumber);
+    if (!order) throw new NotFoundException('Order was not found');
+    return order;
+  }
 
-    if (!cached) throw new NotFoundException('Order not found in cache');
-    return cached;
+  async getOrderFromCache(orderNumber: string) {
+    const order = await this.redisService.get<any>(`order:${orderNumber}`);
+    if (!order) throw new NotFoundException('Order not found in cache');
+    return order;
   }
 
   async createPayment(orderNumber: string, userId: number, paymentDto: ProcessPaymentDto) {
@@ -181,7 +178,8 @@ export class OrdersService {
         await this.handleSuccessfulPayment(queryRunner, order.id, payload.userId, items);
         await this.redisService.del(`order:${payload.orderNumber}`);
       } else {
-        await this.handleFailedPayment(payload.userId, items);
+
+        await this.handleFailedPayment(payload.userId, items, payload.orderNumber);
       }
 
       await queryRunner.commitTransaction();
@@ -221,7 +219,7 @@ export class OrdersService {
     this.logger.log(`✅ Tickets confirmed and inventory updated for order ${orderId}`);
   }
 
-  private async handleFailedPayment(userId: number, items: any[]): Promise<void> {
+  private async handleFailedPayment(userId: number, items: any[], orderNumber: string): Promise<void> {
     // Release reserved tickets về Redis
     for (const item of items) {
       try {
@@ -230,11 +228,13 @@ export class OrdersService {
           userId,
           item.quantity
         );
+        await this.redisService.cleanupReservationHolds(item.ticket_id, userId);
         this.logger.log(`�� Released ${item.quantity} tickets for user ${userId}, ticket ${item.ticket_id}`);
       } catch (error) {
         this.logger.error(`❌ Error releasing tickets:`, error);
       }
     }
+    await this.redisService.del(`order:${orderNumber}`);
 
     this.logger.log(`🔄 All reserved tickets released for failed payment`);
   }
@@ -298,8 +298,6 @@ export class OrdersService {
 
     const date = new Date().toISOString();
     const compareTime = time === 'upcoming' ? '>' : time ? '<' : '';
-
-
 
     return this.ordersRepository.getMyTickets(userId, statusOrder, compareTime, date);
   }

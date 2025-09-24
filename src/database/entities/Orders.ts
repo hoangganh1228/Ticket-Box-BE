@@ -84,11 +84,4 @@ export class Orders extends BaseEntity {
   @OneToMany(() => Payments, (payment) => payment.order)
   payments: Payments[];
 
-  @ManyToOne(() => PaymentMethod, (payment_method) => payment_method.orders)
-  @JoinColumn({ name: 'payment_method_id' })
-  payment_method: PaymentMethod;
-
-  @ManyToOne(() => PaymentStatus, (payment_status) => payment_status.orders)
-  @JoinColumn({ name: 'payment_status_id' })
-  payment_status: PaymentStatus;
 }
