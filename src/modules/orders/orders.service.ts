@@ -2,15 +2,12 @@ import { Injectable, NotFoundException, Logger, BadRequestException, forwardRef,
 import { OrdersRepository } from './orders.repository';
 import { ProcessPaymentDto } from './dto/payment.dto';
 import { PaymentsRepository } from './payments.repository';
-import { MockBankService, BankPaymentRequest } from './mock-bank.service';
 import { PAYMENT_METHOD } from 'src/common/enums/payment.enum';
 import { RedisService } from 'src/common/redis/redis.service';
 import { RabbitmqService } from 'src/common/rabbitmq/rabbitmq.service';
 import { ORDER_STATUS } from 'src/common/enums/order_status.enum';
-import { NotificationsGateway } from '../notifications/notifications.gateway';
 import { OrderByUserDto } from './dto/orderByUser.dto';
 import { EventRepository } from '../events/events.repo';
-import { PaginationQueryDto } from 'src/common/dto/pagination-query.dto';
 import { DataSource } from 'typeorm';
 import { Orders } from 'src/database/entities/Orders';
 import { Payments } from 'src/database/entities/Payments';
@@ -24,11 +21,8 @@ export class OrdersService {
   constructor(
     private readonly ordersRepository: OrdersRepository,
     private readonly paymentsRepository: PaymentsRepository,
-    private readonly mockBankService: MockBankService,
     private readonly redisService: RedisService,
     private readonly rabbitmqService: RabbitmqService,
-    private readonly notificationsGateway: NotificationsGateway,
-    private readonly eventREpo: EventRepository,
     private readonly dataSource: DataSource,
     @Inject(forwardRef(() => PaymentsGatewayService))
     private readonly paymentsGatewayService: PaymentsGatewayService
@@ -36,17 +30,15 @@ export class OrdersService {
   ) { }
 
   async getOrder(orderNumber: string) {
-    const cached = await this.redisService.get<any>(`order:${orderNumber}`);
-    const { eventId } = cached || {};
-    const event = eventId ? await this.eventREpo.findOne({
-      where: { id: eventId },
-    }) : null;
-    if (event) {
-      cached.eventName = event.name;
-    }
+    const order = await this.ordersRepository.findByOrderNumberWithEvent(orderNumber);
+    if (!order) throw new NotFoundException('Order was not found');
+    return order;
+  }
 
-    if (!cached) throw new NotFoundException('Order not found in cache');
-    return cached;
+  async getOrderFromCache(orderNumber: string) {
+    const order = await this.redisService.get<any>(`order:${orderNumber}`);
+    if (!order) throw new NotFoundException('Order not found in cache');
+    return order;
   }
 
   async createPayment(orderNumber: string, userId: number, paymentDto: ProcessPaymentDto) {
@@ -109,58 +101,9 @@ export class OrdersService {
         orderNumber,
       };
 
-      // if (bankResponse.success) {
-      //   this.notificationsGateway.notifyOrderPaid(finalizePayload.userId, {
-      //     orderNumber: finalizePayload.orderNumber,
-      //     bookingId: finalizePayload.bookingId
-      //   });
-
-
-      //   if (finalizePayload.email) {
-      //     await this.rabbitmqService.publishEmailNotification({
-      //       to: finalizePayload.email,
-      //       subject: `Thanh toán thành công đơn ${finalizePayload.orderNumber}`,
-      //       template: 'order-paid',
-      //       data: {
-      //         orderNumber: finalizePayload.orderNumber,
-      //         bookingId: finalizePayload.bookingId,
-      //         amount: finalizePayload.amount,
-      //         currency: finalizePayload.currency,
-      //         method: finalizePayload.method,
-      //         status: finalizePayload.status,
-      //         paidAt: finalizePayload.paidAt,
-      //       },
-      //     });
-      //   }
-
-      //   this.logger.log(`📤 Published ORDER_CONFIRMED for ${orderNumber}`);
-      // } else {
-      //   this.logger.warn(`💳 Payment failed for ${orderNumber}: ${bankResponse.failureReason || 'unknown reason'}`);
-      // }
-
-      // return {
-      //   payment: {
-      //     orderNumber: order.order_number,
-      //     amount: bankRequest.amount,
-      //     currency: bankRequest.currency,
-      //     provider: bankRequest.provider,
-      //     method: bankRequest.method,
-      //     status: bankResponse.status,
-      //     transactionId: bankResponse.transactionId,
-      //     failureReason: bankResponse.failureReason,
-      //   },
-      //   bankResponse: {
-      //     success: bankResponse.success,
-      //     transactionId: bankResponse.transactionId,
-      //     status: bankResponse.status,
-      //     failureReason: bankResponse.failureReason,
-      //     bankReference: bankResponse.bankReference,
-      //     processingTime: bankResponse.processingTime,
-      //   },
-      // };
-
     }
   }
+  
   private async waitForOrderCreated(orderNumber: string, timeoutMs: number): Promise<void> {
     const startTime = Date.now();
 
@@ -210,18 +153,33 @@ export class OrdersService {
             status: payload.paymentInfo.status,
             transaction_id: payload.paymentInfo.transactionId,
             failure_msg: payload.paymentInfo.failureReason,
-            // bank_reference: payload.paymentInfo.bankReference,
-            // processing_time: payload.paymentInfo.processingTime,
             updated_at: new Date(),
           }
         );
       }
       // 4. Xử lý theo kết quả thanh toán
       if (payload.status === ORDER_STATUS.PAID) {
+        if(order.email) {
+          await this.rabbitmqService.publishEmailNotification({
+            to: order.email,
+            subject: `Thanh toán thành công đơn ${order.order_number}`,
+            template: 'order-paid',
+            data: {
+              orderNumber: order.order_number,
+              bookingId: order.id,
+              amount: order.final_amount,
+              currency: payload.paymentInfo.currency,
+              method: payload.paymentInfo.method,
+              status: payload.paymentInfo.status,
+              paidAt: new Date(),
+            },
+          });
+        }
         await this.handleSuccessfulPayment(queryRunner, order.id, payload.userId, items);
         await this.redisService.del(`order:${payload.orderNumber}`);
       } else {
-        await this.handleFailedPayment(payload.userId, items);
+
+        await this.handleFailedPayment(payload.userId, items, payload.orderNumber);
       }
 
       await queryRunner.commitTransaction();
@@ -237,7 +195,6 @@ export class OrdersService {
   }
 
   private async handleSuccessfulPayment(queryRunner: any, orderId: number, userId: number, items: any[]): Promise<void> {
-    console.log('items', items);
     for (const item of items) {
       const res = await queryRunner.manager
         .createQueryBuilder()
@@ -254,7 +211,7 @@ export class OrdersService {
       }
       await this.redisService.confirmReservation(
         item.ticket_id,
-        userId, // hoặc lấy từ payload
+        userId, 
         item.quantity
       );
     }
@@ -262,7 +219,7 @@ export class OrdersService {
     this.logger.log(`✅ Tickets confirmed and inventory updated for order ${orderId}`);
   }
 
-  private async handleFailedPayment(userId: number, items: any[]): Promise<void> {
+  private async handleFailedPayment(userId: number, items: any[], orderNumber: string): Promise<void> {
     // Release reserved tickets về Redis
     for (const item of items) {
       try {
@@ -271,11 +228,13 @@ export class OrdersService {
           userId,
           item.quantity
         );
+        await this.redisService.cleanupReservationHolds(item.ticket_id, userId);
         this.logger.log(`�� Released ${item.quantity} tickets for user ${userId}, ticket ${item.ticket_id}`);
       } catch (error) {
         this.logger.error(`❌ Error releasing tickets:`, error);
       }
     }
+    await this.redisService.del(`order:${orderNumber}`);
 
     this.logger.log(`🔄 All reserved tickets released for failed payment`);
   }
@@ -339,8 +298,6 @@ export class OrdersService {
 
     const date = new Date().toISOString();
     const compareTime = time === 'upcoming' ? '>' : time ? '<' : '';
-
-
 
     return this.ordersRepository.getMyTickets(userId, statusOrder, compareTime, date);
   }

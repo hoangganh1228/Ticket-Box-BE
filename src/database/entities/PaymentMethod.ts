@@ -27,6 +27,4 @@ export class PaymentMethod {
   @UpdateDateColumn({ name: 'updated_at' })
   updatedAt: Date;
 
-  @OneToMany(() => Orders, (order) => order.payment_method)
-  orders : Orders;
 }
