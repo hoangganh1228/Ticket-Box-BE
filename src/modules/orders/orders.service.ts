@@ -104,56 +104,6 @@ export class OrdersService {
         orderNumber,
       };
 
-      // if (bankResponse.success) {
-      //   this.notificationsGateway.notifyOrderPaid(finalizePayload.userId, {
-      //     orderNumber: finalizePayload.orderNumber,
-      //     bookingId: finalizePayload.bookingId
-      //   });
-
-
-      //   if (finalizePayload.email) {
-      //     await this.rabbitmqService.publishEmailNotification({
-      //       to: finalizePayload.email,
-      //       subject: `Thanh toán thành công đơn ${finalizePayload.orderNumber}`,
-      //       template: 'order-paid',
-      //       data: {
-      //         orderNumber: finalizePayload.orderNumber,
-      //         bookingId: finalizePayload.bookingId,
-      //         amount: finalizePayload.amount,
-      //         currency: finalizePayload.currency,
-      //         method: finalizePayload.method,
-      //         status: finalizePayload.status,
-      //         paidAt: finalizePayload.paidAt,
-      //       },
-      //     });
-      //   }
-
-      //   this.logger.log(`📤 Published ORDER_CONFIRMED for ${orderNumber}`);
-      // } else {
-      //   this.logger.warn(`💳 Payment failed for ${orderNumber}: ${bankResponse.failureReason || 'unknown reason'}`);
-      // }
-
-      // return {
-      //   payment: {
-      //     orderNumber: order.order_number,
-      //     amount: bankRequest.amount,
-      //     currency: bankRequest.currency,
-      //     provider: bankRequest.provider,
-      //     method: bankRequest.method,
-      //     status: bankResponse.status,
-      //     transactionId: bankResponse.transactionId,
-      //     failureReason: bankResponse.failureReason,
-      //   },
-      //   bankResponse: {
-      //     success: bankResponse.success,
-      //     transactionId: bankResponse.transactionId,
-      //     status: bankResponse.status,
-      //     failureReason: bankResponse.failureReason,
-      //     bankReference: bankResponse.bankReference,
-      //     processingTime: bankResponse.processingTime,
-      //   },
-      // };
-
     }
   }
   
@@ -212,6 +162,22 @@ export class OrdersService {
       }
       // 4. Xử lý theo kết quả thanh toán
       if (payload.status === ORDER_STATUS.PAID) {
+        if(order.email) {
+          await this.rabbitmqService.publishEmailNotification({
+            to: order.email,
+            subject: `Thanh toán thành công đơn ${order.order_number}`,
+            template: 'order-paid',
+            data: {
+              orderNumber: order.order_number,
+              bookingId: order.id,
+              amount: order.final_amount,
+              currency: payload.paymentInfo.currency,
+              method: payload.paymentInfo.method,
+              status: payload.paymentInfo.status,
+              paidAt: new Date(),
+            },
+          });
+        }
         await this.handleSuccessfulPayment(queryRunner, order.id, payload.userId, items);
         await this.redisService.del(`order:${payload.orderNumber}`);
       } else {
@@ -231,7 +197,6 @@ export class OrdersService {
   }
 
   private async handleSuccessfulPayment(queryRunner: any, orderId: number, userId: number, items: any[]): Promise<void> {
-    console.log('items', items);
     for (const item of items) {
       const res = await queryRunner.manager
         .createQueryBuilder()
@@ -248,7 +213,7 @@ export class OrdersService {
       }
       await this.redisService.confirmReservation(
         item.ticket_id,
-        userId, // hoặc lấy từ payload
+        userId, 
         item.quantity
       );
     }
