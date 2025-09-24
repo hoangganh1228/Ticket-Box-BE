@@ -9,4 +9,8 @@ export class TicketsRepository extends BaseRepository<Tickets> {
   constructor(@InjectRepository(Tickets) repo: Repository<Tickets>) {
     super(repo);
   }
+
+  async getTicketById(id: number) {
+    return this.repository.findOne({ where: { id }, relations: ['show'] });
+  }
 }

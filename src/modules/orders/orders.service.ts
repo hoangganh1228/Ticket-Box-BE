@@ -2,15 +2,12 @@ import { Injectable, NotFoundException, Logger, BadRequestException, forwardRef,
 import { OrdersRepository } from './orders.repository';
 import { ProcessPaymentDto } from './dto/payment.dto';
 import { PaymentsRepository } from './payments.repository';
-import { MockBankService, BankPaymentRequest } from './mock-bank.service';
 import { PAYMENT_METHOD } from 'src/common/enums/payment.enum';
 import { RedisService } from 'src/common/redis/redis.service';
 import { RabbitmqService } from 'src/common/rabbitmq/rabbitmq.service';
 import { ORDER_STATUS } from 'src/common/enums/order_status.enum';
-import { NotificationsGateway } from '../notifications/notifications.gateway';
 import { OrderByUserDto } from './dto/orderByUser.dto';
 import { EventRepository } from '../events/events.repo';
-import { PaginationQueryDto } from 'src/common/dto/pagination-query.dto';
 import { DataSource } from 'typeorm';
 import { Orders } from 'src/database/entities/Orders';
 import { Payments } from 'src/database/entities/Payments';
@@ -24,10 +21,8 @@ export class OrdersService {
   constructor(
     private readonly ordersRepository: OrdersRepository,
     private readonly paymentsRepository: PaymentsRepository,
-    private readonly mockBankService: MockBankService,
     private readonly redisService: RedisService,
     private readonly rabbitmqService: RabbitmqService,
-    private readonly notificationsGateway: NotificationsGateway,
     private readonly eventREpo: EventRepository,
     private readonly dataSource: DataSource,
     @Inject(forwardRef(() => PaymentsGatewayService))
@@ -161,6 +156,7 @@ export class OrdersService {
 
     }
   }
+  
   private async waitForOrderCreated(orderNumber: string, timeoutMs: number): Promise<void> {
     const startTime = Date.now();
 
@@ -210,8 +206,6 @@ export class OrdersService {
             status: payload.paymentInfo.status,
             transaction_id: payload.paymentInfo.transactionId,
             failure_msg: payload.paymentInfo.failureReason,
-            // bank_reference: payload.paymentInfo.bankReference,
-            // processing_time: payload.paymentInfo.processingTime,
             updated_at: new Date(),
           }
         );
