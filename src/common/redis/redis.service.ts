@@ -1,6 +1,7 @@
 import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import Redis from 'ioredis';
+import { TTL } from '../enums/ttl.enum';
 
 @Injectable()
 export class RedisService implements OnModuleInit {
@@ -161,7 +162,7 @@ export class RedisService implements OnModuleInit {
   }
   
 
-  async reserveTickets(ticketId: number, userId: number, quantity: number, lockDuration: number = 300) {
+  async reserveTickets(ticketId: number, userId: number, quantity: number, lockDuration: number = TTL.BOOKING) {
     try {
       
       const result = await this.redis.eval(
@@ -184,7 +185,7 @@ export class RedisService implements OnModuleInit {
         };
         this.logger.log(`🎫 Reservation attempt for ticket ${ticketId}, user ${userId}, quantity ${quantity}: ${parsedResult.status}`);
         if(parsedResult.status === 'SUCCESS') {
-          await this.addReservationExpiry(ticketId, userId, quantity, 300);
+          await this.addReservationExpiry(ticketId, userId, quantity, TTL.BOOKING);
         }
         
         return parsedResult;
@@ -207,6 +208,9 @@ export class RedisService implements OnModuleInit {
 
   async releaseReservedTickets(ticketId: number, userId: number, quantity: number){
     try {
+      console.log("ticketId", ticketId);
+      console.log("userId", userId);
+      console.log("quantity", quantity);
       const result = await this.redis.eval(
         this.releaseTicketScript,
         0,
@@ -221,6 +225,10 @@ export class RedisService implements OnModuleInit {
       };
 
       this.logger.log(`🔄 Release attempt for ticket ${ticketId}, user ${userId}, quantity ${quantity}: ${result.status}`);
+      // if (result.status === 'SUCCESS') {
+      //   await this.cleanupReservationHolds(ticketId, userId);
+      // }
+      
       return result;
     } catch (error) {
       this.logger.error(`❌ Error releasing tickets:`, error);

@@ -1,5 +1,4 @@
 import { Injectable, BadRequestException, NotFoundException, Logger, ConflictException, UnauthorizedException } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
 import { Orders } from 'src/database/entities/Orders';
 import { OrderItems } from 'src/database/entities/OrderItems';
@@ -7,30 +6,24 @@ import { Tickets } from 'src/database/entities/Tickets';
 import { RedisService } from 'src/common/redis/redis.service';
 import { ORDER_STATUS } from 'src/common/enums/order_status.enum';
 import { BookingItemDto, CreateBookingDto } from './dto/create-booking.dto';
-import * as crypto from 'crypto';
 import { ShowsRepository } from '../shows/shows.repository';
 import { PAYMENT_METHOD, PAYMENT_STATUS } from 'src/common/enums/payment.enum';
 import { Payments } from 'src/database/entities/Payments';
-import { NotificationsGateway } from '../notifications/notifications.gateway';
 import { ReservationStatus } from 'src/common/enums/reservation_status';
 import { generateOrderNumber } from 'src/common/helpers/generate';
 import { handleReservationError } from 'src/common/utils/reservation.util';
+import { TTL } from 'src/common/enums/ttl.enum';
+import { TicketsRepository } from '../tickets/tickets.repository';
 
 @Injectable()
 export class BookingService {
   private readonly logger = new Logger(BookingService.name);
 
   constructor(
-    @InjectRepository(Orders)
-    private readonly ordersRepo: Repository<Orders>,
-    @InjectRepository(OrderItems)
-    private readonly orderItemsRepo: Repository<OrderItems>,
-    @InjectRepository(Tickets)
-    private readonly ticketsRepo: Repository<Tickets>,
+    private readonly ticketsRepo: TicketsRepository,
     private readonly showsRepo: ShowsRepository,
     private readonly redisService: RedisService,
     private readonly dataSource: DataSource,
-    private readonly notificationsGateway: NotificationsGateway
   ) {}
 
   async getInfoShow(showId: number) {
@@ -45,23 +38,17 @@ export class BookingService {
     return show;
   }
 
-async createBooking(userId: number, dto: CreateBookingDto, userEmail: string) {
+  async createBooking(userId: number, dto: CreateBookingDto, userEmail: string) {
     this.logger.log(`🎫 Processing booking for user ${userId}, event ${dto.event_id}`);
-
     try {
-      // Step 1: Validate and check ticket availability using Lua script
       const reservationResult = await this.reserveTicketsForBooking(userId, dto.items);
       if (reservationResult.status !== 'SUCCESS') {
         handleReservationError(reservationResult);
       }
 
-      // Step 2: Generate booking ID and create booking record
-      const bookingId = crypto.randomUUID();
       const orderNumber = generateOrderNumber();
 
-      // Step 3: Create booking data for queue
       const bookingData = {
-        bookingId,
         orderNumber,
         userId,
         items: dto.items,
@@ -75,13 +62,11 @@ async createBooking(userId: number, dto: CreateBookingDto, userEmail: string) {
         expiresAt: new Date(Date.now() + 5 * 60 * 1000).toISOString(), // 5 minutes
       };
 
-      // Step 4: Store booking status in Redis
-      await this.redisService.set(`order:${orderNumber}`, bookingData, 300);
-
+        // Step 4: Store booking status in Redis
+      await this.redisService.set(`order:${orderNumber}`, bookingData, TTL.BOOKING);
 
       return {
         status: 'RESERVED',
-        bookingId,
         orderNumber,
         message: 'Tickets reserved successfully. Processing your booking...',
         expiresAt: bookingData.expiresAt
@@ -102,22 +87,18 @@ async createBooking(userId: number, dto: CreateBookingDto, userEmail: string) {
     for (const item of items) {
       const inventoryExists = await this.redisService.exists(`ticket:${item.ticket_id}:available`);
       if (!inventoryExists) {
-        const ticket = await this.ticketsRepo.findOne({ 
-          where: { id: item.ticket_id },
-          relations: ['show']
-        });
+        const ticket = await this.ticketsRepo.getTicketById(item.ticket_id);
         if (!ticket) {
           throw new NotFoundException(`Ticket with ID ${item.ticket_id} not found`);
         }
         await this.redisService.initializeTicketInventory(item.ticket_id, ticket.total_ticket);
       }
 
-      // Reserve tickets using Lua script
       const reservationResult = await this.redisService.reserveTickets(
         item.ticket_id,
         userId,
         item.quantity,
-        300 // 5 minutes lock
+        TTL.BOOKING // 5 minutes lock
       );
 
       reservations.push({
@@ -140,21 +121,6 @@ async createBooking(userId: number, dto: CreateBookingDto, userEmail: string) {
       message: 'All tickets reserved successfully',
       reservations
     };
-  }
-
-  private async releaseReservedTickets(userId: number, items: BookingItemDto[]): Promise<void> {
-    for (const item of items) {
-      try {
-        await this.redisService.releaseReservedTickets(
-          item.ticket_id,
-          userId,
-          item.quantity
-        );
-        this.logger.log(`🔄 Released ${item.quantity} tickets for user ${userId}, ticket ${item.ticket_id}`);
-      } catch (error) {
-        this.logger.error(`❌ Error releasing tickets:`, error);
-      }
-    }
   }
 
   private calculateTotalAmount(items: BookingItemDto[]): number {
@@ -263,58 +229,6 @@ async createBooking(userId: number, dto: CreateBookingDto, userEmail: string) {
     return booking;
   }
 
-  async cancelBooking(bookingId: string, userId: number): Promise<{
-    status: 'SUCCESS' | 'NOT_FOUND' | 'ALREADY_CONFIRMED' | 'ERROR';
-    message: string;
-  }> {
-    try {
-      const booking = await this.redisService.get(`booking:${bookingId}`) as any;
-      
-      if (!booking) {
-        return {
-          status: 'NOT_FOUND',
-          message: 'Booking not found'
-        };
-      }
-
-      if (booking.userId !== userId) {
-        return {
-          status: 'ERROR',
-          message: 'Unauthorized to cancel this booking'
-        };
-      }
-
-      if (booking.status === 'CONFIRMED') {
-        return {
-          status: 'ALREADY_CONFIRMED',
-          message: 'Cannot cancel confirmed booking'
-        };
-      }
-
-      // Release reserved tickets
-      await this.releaseReservedTickets(userId, booking.items);
-
-      // Update booking status
-      await this.redisService.set(`booking:${bookingId}`, {
-        ...booking,
-        status: 'CANCELLED',
-        cancelledAt: new Date().toISOString()
-      }, 300);
-
-      return {
-        status: 'SUCCESS',
-        message: 'Booking cancelled successfully'
-      };
-
-    } catch (error) {
-      this.logger.error(`❌ Error cancelling booking:`, error);
-      return {
-        status: 'ERROR',
-        message: 'An error occurred while cancelling the booking'
-      };
-    }
-  }
-
   async getBookingTTL(orderNumber: string): Promise<{
     orderNumber: string;
     status: string;
@@ -331,7 +245,6 @@ async createBooking(userId: number, dto: CreateBookingDto, userEmail: string) {
         throw new NotFoundException('Booking not found or has expired');
       }
 
-      // Lấy TTL từ Redis key
       const ttl = await this.redisService.getTTL(`order:${orderNumber}`);
       
       if (ttl <= 0) {
@@ -387,6 +300,4 @@ async createBooking(userId: number, dto: CreateBookingDto, userEmail: string) {
       };
     }
   }
-  
-
 }

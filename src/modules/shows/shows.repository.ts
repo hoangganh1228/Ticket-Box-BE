@@ -19,9 +19,9 @@ export class ShowsRepository extends BaseRepository<Shows> {
   }
 
   async findById(showId: number): Promise<Shows | null> {
-    return this.repository.findOne({ 
-      where: { id: showId }, 
-      relations: ['tickets'] 
+    return this.repository.findOne({
+      where: { id: showId },
+      relations: ['tickets']
     });
   }
 
@@ -38,9 +38,9 @@ export class ShowsRepository extends BaseRepository<Shows> {
       .innerJoinAndSelect('show.event', 'events')
       .innerJoinAndSelect('show.tickets', 'tickets')
       .where('show.id =:id', { id })
-        // .andWhere('show.time_start > :now', { now })
+      // .andWhere('show.time_start > :now', { now })
       .getOne();
-      
+
     if (!result) {
       throw new HttpException(
         'Show not available or already started',
@@ -52,9 +52,9 @@ export class ShowsRepository extends BaseRepository<Shows> {
   }
 
   async findOneById(showId: number): Promise<Shows | null> {
-    return this.repository.findOne({ 
-      where: { id: showId }, 
-      relations: ['tickets'] 
+    return this.repository.findOne({
+      where: { id: showId },
+      relations: ['tickets']
     });
   }
 }

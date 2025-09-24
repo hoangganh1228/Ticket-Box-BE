@@ -13,6 +13,9 @@ import { ORDER_STATUS } from '../../common/enums/order_status.enum';
 import { Payments } from './Payments';
 import { OrderItems } from './OrderItems';
 import { BaseEntity } from '../../common/base/base.entity';
+import { PaymentMethod } from './PaymentMethod';
+import { PaymentStatus } from './PaymentStatus';
+import { Shows } from './Shows';
 
 @Entity('orders')
 export class Orders extends BaseEntity {
@@ -25,7 +28,6 @@ export class Orders extends BaseEntity {
 
   @Column()
   event_id: number;
-
   @Column({ length: 30, nullable: true })
   phone: string;
 

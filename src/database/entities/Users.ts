@@ -14,6 +14,7 @@ import { USER_GENDER } from '../../common/enums/user.enum';
 import { Exclude } from 'class-transformer';
 import { Roles } from './Roles';
 import { BaseEntity } from '../../common/base/base.entity';
+import { PaymentTransactions } from './PaymentTransaction';
 
 @Entity('users')
 export class Users extends BaseEntity {
@@ -28,6 +29,9 @@ export class Users extends BaseEntity {
 
   @Column({ length: 50, unique: true, nullable: true })
   slug: string;
+
+  @Column({ nullable: true })
+  avatar: string;
 
   @Column({ length: 255 })
   @Exclude()
@@ -52,12 +56,16 @@ export class Users extends BaseEntity {
   @OneToMany(() => Orders, (order) => order.user)
   orders: Orders[];
 
-  @OneToMany(() => Payments, (payment) => payment.user)
-  payments: Payments[];
+  @OneToMany(() => Roles, (role) => role.id)
+  role: Roles;
 
   @OneToMany(() => EventMemberships, (membership) => membership.user)
   eventMemberships: EventMemberships[];
 
   @OneToMany(() => Events, (event) => event.created_by)
   createdEvents: Events[];
+  @OneToMany(() => Payments, (payment) => payment.user)
+  payments: Payments[];
+  @OneToMany(() => PaymentTransactions, (payment_transaction) => payment_transaction.user)
+  payment_transactions: PaymentTransactions[];
 }

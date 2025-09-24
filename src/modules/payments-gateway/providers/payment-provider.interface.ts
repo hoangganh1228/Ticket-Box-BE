@@ -1,10 +1,12 @@
 // src/modules/payments-gateway/providers/payment-provider.interface.ts
 export interface CreatePaymentInput {
-  orderNumber: string;
+  orderNumber: string | number;
   amount: number;
   description?: string;
   userId: number;
   ipAddress?: string;
+  ShowId?: number;
+  EventId?: number;
 }
 
 export interface CreatePaymentResult {

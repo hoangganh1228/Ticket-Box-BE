@@ -14,6 +14,7 @@ import { ShowsRepository } from '../shows/shows.repository';
 import { ShowsModule } from '../shows/shows.module';
 import { BookingProcessor } from './booking.processor';
 import { NotificationsModule } from '../notifications/notifications.module';
+import { TicketsRepository } from '../tickets/tickets.repository';
 
 @Module({
   imports: [
@@ -23,7 +24,7 @@ import { NotificationsModule } from '../notifications/notifications.module';
     ShowsModule,
     NotificationsModule,
   ],
-  providers: [ShowsRepository, BookingService, BookingProcessor],
+  providers: [ShowsRepository, TicketsRepository, BookingService, BookingProcessor],
   controllers: [BookingController],
   exports: [BookingService],
 })

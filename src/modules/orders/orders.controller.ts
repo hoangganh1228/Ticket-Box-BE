@@ -3,7 +3,6 @@ import { OrdersService } from './orders.service';
 import { ProcessPaymentDto } from './dto/payment.dto';
 import { JwtAccessGuard } from '../auth/guards/jwt-access.guard';
 import { OrderByUserDto } from './dto/orderByUser.dto';
-import { PaginationQueryDto } from 'src/common/dto/pagination-query.dto';
 
 @Controller('orders')
 export class OrdersController {
@@ -23,13 +22,29 @@ export class OrdersController {
     return this.ordersService.getOrder(orderNumber);
   }
 
+  @Get(':orderNumber/cache')
+  getOrderFromCache(@Param('orderNumber') orderNumber: string) {
+    return this.ordersService.getOrderFromCache(orderNumber);
+  }
+
   @Post(':orderNumber/payment')
+  @UseGuards(JwtAccessGuard)
   createPayment(@Param('orderNumber') orderNumber: string, @Req() req: any, @Body() paymentDto: ProcessPaymentDto) {
-    return this.ordersService.createPayment(orderNumber, 1, paymentDto);
+    const userId = req.user.sub;
+    return this.ordersService.createPayment(orderNumber, userId, paymentDto);
   }
 
   @Patch(':orderNumber/cancel')
   cancelOrder(@Param('orderNumber') orderNumber: string) {
     return this.ordersService.cancelOrder(orderNumber);
+  }
+  @Get()
+  async getOrderStatus(
+    @Query('status') status: string,
+    @Query('timeline') timeline: string,
+    @Req() req: Request,
+  ) {
+    const user = req['user'];
+    return this.ordersService.getOrderStatus(status, timeline, user);
   }
 }

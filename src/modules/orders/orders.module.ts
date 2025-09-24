@@ -9,9 +9,14 @@ import { Payments } from 'src/database/entities/Payments';
 import { MockBankService } from './mock-bank.service';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { EventsModule } from '../events/events.module';
-
+import { PaymentsGatewayModule } from '../payments-gateway/payments-gateway.module';
 @Module({
-  imports: [TypeOrmModule.forFeature([Orders, Payments]), NotificationsModule, EventsModule],
+  imports: [
+    TypeOrmModule.forFeature([Orders, Payments]), 
+    NotificationsModule, 
+    forwardRef(() => PaymentsGatewayModule),
+    EventsModule
+  ],
   providers: [OrdersRepository, PaymentsRepository, OrdersService, MockBankService],
   controllers: [OrdersController],
   exports: [OrdersService, MockBankService]

@@ -17,6 +17,11 @@ export class OrdersRepository extends BaseRepository<Orders> {
   async findByOrderNumber(orderNumber: string) {
     return this.repository.findOne({ where: { order_number: orderNumber } });
   }
+
+  async findByOrderNumberWithEvent(orderNumber: string) {
+    return this.repository.findOne({ where: { order_number: orderNumber }, relations: ['event'] });
+  }
+
   // get my-ticket
   async getMyTickets(
     userId: number,
@@ -50,6 +55,28 @@ export class OrdersRepository extends BaseRepository<Orders> {
       .orderBy('orders.created_at', 'DESC')
       .getRawMany();
 
-   return data;
+    return data;
+  }
+  async getOrderStatus(status: string, timeline: string, user: any) {
+
+    const now = new Date();
+
+    const query = await this.orderRepo
+      .createQueryBuilder('order')
+      .innerJoinAndSelect('order.event', 'event')
+      .innerJoinAndSelect('event.show', 'show')
+      .where('order.user_id = :userId', { userId: 3 });
+
+    if (status !== 'all') {
+      query.andWhere('order.status =:status', { status });
+    }
+
+    if (timeline === 'upcoming') {
+      query.andWhere('show.time_start > :now', { now });
+    } else if (timeline === 'ended') {
+      query.andWhere('show.time_start < :now', { now });
+    }
+
+    return query.orderBy('show.time_start', 'ASC').getRawMany();
   }
 }

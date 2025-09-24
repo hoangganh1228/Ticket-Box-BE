@@ -6,14 +6,14 @@ import { Roles } from '../../database/entities/Roles';
 import { RoleRepo } from './role.repo';
 import { PermissionsModule } from '../permissions/permissions.module';
 import { UserRolePermissionModule } from '../user-role-permission/user-role-permission.module';
-import { UsersModule } from '../users/users.module';
+import { UserModule } from '../user/user.module';
 
 @Module({
   imports: [
     TypeOrmModule.forFeature([Roles]),
     PermissionsModule,
     UserRolePermissionModule,
-    forwardRef(() => UsersModule),
+    forwardRef(() => UserModule),
   ],
   controllers: [RolesController],
   providers: [RolesService, RoleRepo],

@@ -2,15 +2,12 @@ import { Injectable, NotFoundException, Logger, BadRequestException, forwardRef,
 import { OrdersRepository } from './orders.repository';
 import { ProcessPaymentDto } from './dto/payment.dto';
 import { PaymentsRepository } from './payments.repository';
-import { MockBankService, BankPaymentRequest } from './mock-bank.service';
 import { PAYMENT_METHOD } from 'src/common/enums/payment.enum';
 import { RedisService } from 'src/common/redis/redis.service';
 import { RabbitmqService } from 'src/common/rabbitmq/rabbitmq.service';
 import { ORDER_STATUS } from 'src/common/enums/order_status.enum';
-import { NotificationsGateway } from '../notifications/notifications.gateway';
 import { OrderByUserDto } from './dto/orderByUser.dto';
 import { EventRepository } from '../events/events.repo';
-import { PaginationQueryDto } from 'src/common/dto/pagination-query.dto';
 import { DataSource } from 'typeorm';
 import { Orders } from 'src/database/entities/Orders';
 import { Payments } from 'src/database/entities/Payments';
@@ -24,11 +21,8 @@ export class OrdersService {
   constructor(
     private readonly ordersRepository: OrdersRepository,
     private readonly paymentsRepository: PaymentsRepository,
-    private readonly mockBankService: MockBankService,
     private readonly redisService: RedisService,
     private readonly rabbitmqService: RabbitmqService,
-    private readonly notificationsGateway: NotificationsGateway,
-    private readonly eventREpo: EventRepository,
     private readonly dataSource: DataSource,
     @Inject(forwardRef(() => PaymentsGatewayService))
     private readonly paymentsGatewayService: PaymentsGatewayService
@@ -36,12 +30,20 @@ export class OrdersService {
   ) { }
 
   async getOrder(orderNumber: string) {
-    const cached = await this.redisService.get<any>(`order:${orderNumber}`);
-    if (!cached) throw new NotFoundException('Order not found in cache');
-    return cached;
+    const order = await this.ordersRepository.findByOrderNumberWithEvent(orderNumber);
+    if (!order) throw new NotFoundException('Order was not found');
+    return order;
+  }
+
+  async getOrderFromCache(orderNumber: string) {
+    const order = await this.redisService.get<any>(`order:${orderNumber}`);
+    if (!order) throw new NotFoundException('Order not found in cache');
+    return order;
   }
 
   async createPayment(orderNumber: string, userId: number, paymentDto: ProcessPaymentDto) {
+    const { currency, method, provider, EventId, ShowId } = paymentDto;
+    
     const cacheKey = `order:${orderNumber}`;
     const order = await this.redisService.get<any>(cacheKey);
     if (!order) throw new NotFoundException('Order not found in cache');
@@ -49,22 +51,18 @@ export class OrdersService {
     if (order.status !== 'RESERVED') {
       throw new BadRequestException(`Invalid booking status: ${order.status}`);
     }
-    
     const pendingPayload = {
       ...order,
       status: ORDER_STATUS.PENDING,
       paymentInfo: {
         amount: order.finalAmount,
-        currency: paymentDto.currency,
-        provider: paymentDto.provider,
-        method: paymentDto.method as PAYMENT_METHOD,
+        currency: currency,
+        provider: provider,
+        method: method as PAYMENT_METHOD,
         status: 'pending',
       },
     };
 
-    // console.log('pendingPayload', pendingPayload);
-
-    // await this.redisService.set(cacheKey, pendingPayload, 300);
 
     await this.rabbitmqService.publishBookingRequest({
       bookingId: pendingPayload.bookingId,
@@ -74,18 +72,11 @@ export class OrdersService {
       retryCount: 0,
     });
 
-    // await this.waitForOrderCreated(orderNumber, 15000);
-    
-    // const bankRequest: BankPaymentRequest = {
-    //   orderNumber: order.order_number,
-    //   amount: order.final_amount,
-    //   currency: paymentDto.currency,
-    //   provider: paymentDto.provider,
-    //   method: paymentDto.method as PAYMENT_METHOD,
-    //   userId
-    // };
+    await this.redisService.set(cacheKey, {
+      ...pendingPayload,
+      expiresAt: new Date(Date.now() + 1800 * 1000).toISOString(),
+    }, 1800);
 
-    // const bankResponse = await this.mockBankService.processPayment(bankRequest);
 
     if ((paymentDto.provider || '').toLowerCase() === 'momo') {
       const createRes = await this.paymentsGatewayService.createMomo({
@@ -93,16 +84,15 @@ export class OrdersService {
         amount: order.final_amount || order.finalAmount,
         description: `Thanh toán đơn ${orderNumber}`,
         userId,
-        ipAddress: undefined,
+        EventId,
+        ShowId,
       });
 
-      console.log('createRes', createRes);
-  
-      if (!createRes?.payUrl) {
+      if (!createRes.payUrl) {
         this.logger.warn(`MoMo createPayment failed for ${orderNumber}`, createRes?.raw);
         throw new BadRequestException('Không tạo được giao dịch MoMo');
       }
-  
+
       return {
         provider: 'momo',
         redirectUrl: createRes.payUrl,
@@ -110,71 +100,22 @@ export class OrdersService {
         orderNumber,
       };
 
-    // if (bankResponse.success) {
-    //   this.notificationsGateway.notifyOrderPaid(finalizePayload.userId, {
-    //     orderNumber: finalizePayload.orderNumber,
-    //     bookingId: finalizePayload.bookingId
-    //   });
-
-
-    //   if (finalizePayload.email) {
-    //     await this.rabbitmqService.publishEmailNotification({
-    //       to: finalizePayload.email,
-    //       subject: `Thanh toán thành công đơn ${finalizePayload.orderNumber}`,
-    //       template: 'order-paid',
-    //       data: {
-    //         orderNumber: finalizePayload.orderNumber,
-    //         bookingId: finalizePayload.bookingId,
-    //         amount: finalizePayload.amount,
-    //         currency: finalizePayload.currency,
-    //         method: finalizePayload.method,
-    //         status: finalizePayload.status,
-    //         paidAt: finalizePayload.paidAt,
-    //       },
-    //     });
-    //   }
-
-    //   this.logger.log(`📤 Published ORDER_CONFIRMED for ${orderNumber}`);
-    // } else {
-    //   this.logger.warn(`💳 Payment failed for ${orderNumber}: ${bankResponse.failureReason || 'unknown reason'}`);
-    // }
-
-    // return {
-    //   payment: {
-    //     orderNumber: order.order_number,
-    //     amount: bankRequest.amount,
-    //     currency: bankRequest.currency,
-    //     provider: bankRequest.provider,
-    //     method: bankRequest.method,
-    //     status: bankResponse.status,
-    //     transactionId: bankResponse.transactionId,
-    //     failureReason: bankResponse.failureReason,
-    //   },
-    //   bankResponse: {
-    //     success: bankResponse.success,
-    //     transactionId: bankResponse.transactionId,
-    //     status: bankResponse.status,
-    //     failureReason: bankResponse.failureReason,
-    //     bankReference: bankResponse.bankReference,
-    //     processingTime: bankResponse.processingTime,
-    //   },
-    // };
-
+    }
   }
-  }
+  
   private async waitForOrderCreated(orderNumber: string, timeoutMs: number): Promise<void> {
     const startTime = Date.now();
-    
+
     while (Date.now() - startTime < timeoutMs) {
-        const order = await this.ordersRepository.findByOrderNumber(orderNumber);
-        if (order) {
-            this.logger.log(`✅ Order ${orderNumber} created successfully`);
-            return;
-        }
-        
-        await new Promise(resolve => setTimeout(resolve, 50));
+      const order = await this.ordersRepository.findByOrderNumber(orderNumber);
+      if (order) {
+        this.logger.log(`✅ Order ${orderNumber} created successfully`);
+        return;
+      }
+
+      await new Promise(resolve => setTimeout(resolve, 50));
     }
-    
+
     throw new Error(`Order ${orderNumber} not created within ${timeoutMs}ms`);
   }
 
@@ -182,71 +123,85 @@ export class OrdersService {
   async processPaymentDirectly(payload: any, items: any[]) {
     const queryRunner = this.dataSource.createQueryRunner();
     try {
-        await queryRunner.connect();
-        await queryRunner.startTransaction();
+      await queryRunner.connect();
+      await queryRunner.startTransaction();
 
-        const order = await queryRunner.manager.findOne(Orders, {
-          where: { order_number: payload.orderNumber }
-        });
-        if (!order) {
-          throw new Error(`Order ${payload.orderNumber} not found in database`);
+      const order = await queryRunner.manager.findOne(Orders, {
+        where: { order_number: payload.orderNumber }
+      });
+      if (!order) {
+        throw new Error(`Order ${payload.orderNumber} not found in database`);
+      }
+
+      await queryRunner.manager.update(Orders,
+        { id: order.id },
+        {
+          status: payload.status,
+          updated_at: new Date()
         }
+      );
 
-        await queryRunner.manager.update(Orders, 
-          { id: order.id },
+      const payment = await queryRunner.manager.findOne(Payments, {
+        where: { order_id: order.id }
+      });
+
+      if (payment) {
+        await queryRunner.manager.update(Payments,
+          { id: payment.id },
           {
-            status: payload.status,
-            updated_at: new Date()
+            status: payload.paymentInfo.status,
+            transaction_id: payload.paymentInfo.transactionId,
+            failure_msg: payload.paymentInfo.failureReason,
+            updated_at: new Date(),
           }
         );
-
-        const payment = await queryRunner.manager.findOne(Payments, {
-          where: { order_id: order.id }
-        });
-
-        if (payment) {
-          await queryRunner.manager.update(Payments,
-            { id: payment.id },
-            {
+      }
+      // 4. Xử lý theo kết quả thanh toán
+      if (payload.status === ORDER_STATUS.PAID) {
+        if(order.email) {
+          await this.rabbitmqService.publishEmailNotification({
+            to: order.email,
+            subject: `Thanh toán thành công đơn ${order.order_number}`,
+            template: 'order-paid',
+            data: {
+              orderNumber: order.order_number,
+              bookingId: order.id,
+              amount: order.final_amount,
+              currency: payload.paymentInfo.currency,
+              method: payload.paymentInfo.method,
               status: payload.paymentInfo.status,
-              transaction_id: payload.paymentInfo.transactionId,
-              failure_msg: payload.paymentInfo.failureReason,
-              // bank_reference: payload.paymentInfo.bankReference,
-              // processing_time: payload.paymentInfo.processingTime,
-              updated_at: new Date(),
-            }
-          );
+              paidAt: new Date(),
+            },
+          });
         }
-        // 4. Xử lý theo kết quả thanh toán
-        if (payload.status === ORDER_STATUS.PAID) {
-          await this.handleSuccessfulPayment(queryRunner, order.id, payload.userId, items);
-          await this.redisService.del(`order:${payload.orderNumber}`);
-        } else {
-          await this.handleFailedPayment(payload.userId, items);
-        }
+        await this.handleSuccessfulPayment(queryRunner, order.id, payload.userId, items);
+        await this.redisService.del(`order:${payload.orderNumber}`);
+      } else {
 
-        await queryRunner.commitTransaction();
-        this.logger.log(`✅ Payment result processed for order ${payload.orderNumber}`);
+        await this.handleFailedPayment(payload.userId, items, payload.orderNumber);
+      }
+
+      await queryRunner.commitTransaction();
+      this.logger.log(`✅ Payment result processed for order ${payload.orderNumber}`);
 
     } catch (error) {
-        await queryRunner.rollbackTransaction();
-        this.logger.error(`❌ Error processing payment result:`, error);
-        throw error;
+      await queryRunner.rollbackTransaction();
+      this.logger.error(`❌ Error processing payment result:`, error);
+      throw error;
     } finally {
-        await queryRunner.release();
+      await queryRunner.release();
     }
   }
 
   private async handleSuccessfulPayment(queryRunner: any, orderId: number, userId: number, items: any[]): Promise<void> {
-    console.log('items', items);
     for (const item of items) {
       const res = await queryRunner.manager
         .createQueryBuilder()
         .update(Tickets)
         .set({ total_ticket: () => `total_ticket - ${item.quantity}` })
-        .where('id = :id AND total_ticket >= :qty', { 
-            id: item.ticket_id, 
-            qty: item.quantity 
+        .where('id = :id AND total_ticket >= :qty', {
+          id: item.ticket_id,
+          qty: item.quantity
         })
         .execute();
 
@@ -254,39 +209,52 @@ export class OrdersService {
         throw new Error(`Not enough ticket quantity for ticket ${item.ticket_id}`);
       }
       await this.redisService.confirmReservation(
-        item.ticket_id, 
-        userId, // hoặc lấy từ payload
+        item.ticket_id,
+        userId, 
         item.quantity
       );
     }
-  
+
     this.logger.log(`✅ Tickets confirmed and inventory updated for order ${orderId}`);
   }
 
-  private async handleFailedPayment(userId: number, items: any[]): Promise<void> {
+  private async handleFailedPayment(userId: number, items: any[], orderNumber: string): Promise<void> {
     // Release reserved tickets về Redis
     for (const item of items) {
       try {
         await this.redisService.releaseReservedTickets(
-            item.ticket_id,
-            userId,
-            item.quantity
+          item.ticket_id,
+          userId,
+          item.quantity
         );
+        await this.redisService.cleanupReservationHolds(item.ticket_id, userId);
         this.logger.log(`�� Released ${item.quantity} tickets for user ${userId}, ticket ${item.ticket_id}`);
       } catch (error) {
         this.logger.error(`❌ Error releasing tickets:`, error);
       }
     }
+    await this.redisService.del(`order:${orderNumber}`);
 
     this.logger.log(`🔄 All reserved tickets released for failed payment`);
   }
 
   async cancelOrder(orderNumber: string) {
-    const order = await this.ordersRepository.findByOrderNumber(orderNumber);
-    if (!order) {
-      throw new NotFoundException('Order not found');
+    const cacheKey = `order:${orderNumber}`;
+    const cached = await this.redisService.get<any>(cacheKey);
+    await this.redisService.del(cacheKey);
+
+    if (cached?.items?.length && cached?.userId) {
+      const userId = cached.userId as number;
+
+      for (const item of cached.items) {
+        await this.redisService.releaseReservedTickets(
+          item.ticket_id,
+          userId,
+          item.quantity
+        );
+        await this.redisService.cleanupReservationHolds(item.ticket_id, userId);
+      }
     }
-    await this.redisService.del(`order:${orderNumber}`);
   }
 
   async getPaymentStatus(orderNumber: string) {
@@ -330,8 +298,9 @@ export class OrdersService {
     const date = new Date().toISOString();
     const compareTime = time === 'upcoming' ? '>' : time ? '<' : '';
 
-
-
-    return this.ordersRepository.getMyTickets(1, statusOrder, compareTime, date);
+    return this.ordersRepository.getMyTickets(userId, statusOrder, compareTime, date);
+  }
+   async getOrderStatus (status : string, timeline : string, user : any) {
+    return this.ordersRepository.getOrderStatus(status, timeline, user);
   }
 }

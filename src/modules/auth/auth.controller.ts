@@ -1,4 +1,3 @@
-// src/auth/auth.controller.ts
 import {
   Body,
   Controller,
@@ -11,26 +10,22 @@ import {
 } from '@nestjs/common';
 import { Response } from 'express';
 import { AuthService } from './auth.service';
-import { UsersService } from '../users/users.service';
 import { JwtAccessGuard } from './guards/jwt-access.guard';
 import { RegisterDto } from './dto/register.dto';
 import { LoginDto } from './dto/login.dto';
 import { JwtRefreshGuard } from './guards/jwt-refresh.guard';
+import { UserService } from '../user/user.service';
 
 @Controller('auth')
 export class AuthController {
   constructor(
     private auth: AuthService,
-    private users: UsersService,
-  ) {}
+  ) { }
 
+  @HttpCode(201)
   @Post('register')
   async register(@Body() dto: RegisterDto) {
-    const user = await this.users.create({
-      email: dto.email,
-      password: dto.password,
-    });
-    return { id: user.id, email: user.email };
+    return this.auth.register(dto);
   }
 
   @HttpCode(200)
@@ -39,8 +34,8 @@ export class AuthController {
     @Body() dto: LoginDto,
     @Res({ passthrough: true }) res: Response,
   ) {
-    // passthrough: true keep format resoponse if use  res.setHeade/res.cookie/res.status
     const user = await this.auth.validateUser(dto.email, dto.password);
+
     const { access_token, refresh_token } = this.auth.signTokens(user);
 
     res.cookie('refresh_token', refresh_token, {
@@ -49,7 +44,7 @@ export class AuthController {
       sameSite: 'lax',
       maxAge: 7 * 24 * 60 * 60 * 1000,
     });
-    return { access_token, refresh_token };
+    return { access_token, refresh_token, user };
   }
 
   @UseGuards(JwtRefreshGuard)

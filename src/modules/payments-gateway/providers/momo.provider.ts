@@ -6,8 +6,7 @@ import axios from 'axios';
 
 @Injectable()
 export class MomoProvider implements PaymentProvider {
-  private readonly logger = new Logger(MomoProvider.name);
-  constructor(private readonly config: ConfigService) {}
+  constructor(private readonly config: ConfigService) { }
   getName(): 'momo' {
     return 'momo';
   }
@@ -32,6 +31,10 @@ export class MomoProvider implements PaymentProvider {
     const extraData = '';
     const lang = 'vi';
 
+    const { EventId, ShowId } = input;
+    console.log('EventId, ShowId', EventId, ShowId);
+    const redirectUrlWithParams = `${redirectUrl}?eventId=${EventId}&showId=${ShowId}&orderCode=${orderId}`;
+
     const rawSignature =
       `accessKey=${accessKey}` +
       `&amount=${amount}` +
@@ -40,11 +43,10 @@ export class MomoProvider implements PaymentProvider {
       `&orderId=${orderId}` +
       `&orderInfo=${orderInfo}` +
       `&partnerCode=${partnerCode}` +
-      `&redirectUrl=${encodeURI(redirectUrl)}` +
+      `&redirectUrl=${redirectUrlWithParams}` +
       `&requestId=${requestId}` +
       `&requestType=${requestType}`;
 
-    console.log('rawSignature', rawSignature);
 
     const signature = this.sign(rawSignature, secretKey);
 
@@ -56,7 +58,7 @@ export class MomoProvider implements PaymentProvider {
       amount,
       orderId,
       orderInfo,
-      redirectUrl,
+      redirectUrl: redirectUrlWithParams,
       ipnUrl,
       lang,
       requestType,
@@ -64,8 +66,6 @@ export class MomoProvider implements PaymentProvider {
       extraData,
       signature,
     };
-
-    console.log('reqBody', reqBody);
 
     const { data } = await axios.post(endpoint, reqBody, {
       headers: { 'Content-Type': 'application/json' },
@@ -87,8 +87,6 @@ export class MomoProvider implements PaymentProvider {
   }
 
   async verifyReturn(query: any): Promise<VerifyResult> {
-    // Return của MoMo thường không cần verify chữ ký server-side để cập nhật DB.
-    // Chúng ta chỉ echo lại minimal info.
     return {
       isValid: true,
       orderNumber: query?.orderId,

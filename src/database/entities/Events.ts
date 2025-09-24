@@ -11,10 +11,9 @@ import { Shows } from './Shows';
 import { Settings } from './Settings';
 import { PaymentEvent } from './PaymentEvent';
 import { Orders } from './Orders';
-import { Payments } from './Payments';
+import { VENUE_TYPE } from '../../common/enums/venue_type.enum';
 import { EventMemberships } from './EventMemberships';
 import { ApprovalStatus } from '../../common/enums/event.enum';
-import { VENUE_TYPE } from '../../common/enums/venue_type.enum';
 import { BaseEntity } from '../../common/base/base.entity';
 
 @Entity('events')
@@ -64,6 +63,9 @@ export class Events extends BaseEntity {
 
   @Column()
   created_by: number;
+
+  @Column({ type: 'bool', nullable: true })
+  is_free: boolean;
 
   @Column({ length: 255, nullable: true })
   org_name: string;

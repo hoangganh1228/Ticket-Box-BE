@@ -1,4 +1,4 @@
-import { IsString, IsIn, IsEnum, IsNumber } from 'class-validator';
+import { IsString, IsIn, IsEnum, IsNumber, IsOptional } from 'class-validator';
 import { PAYMENT_METHOD } from 'src/common/enums/payment.enum';
 
 export class ProcessPaymentDto {
@@ -12,4 +12,13 @@ export class ProcessPaymentDto {
 
   @IsString()
   currency: string;
+
+  @IsNumber()
+  @IsOptional()
+  ShowId?: number;
+  @IsNumber()
+  @IsOptional()
+  EventId?: number;
+  @IsOptional()
+  orderNumber?: number | string;
 }

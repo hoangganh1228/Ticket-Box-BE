@@ -20,7 +20,7 @@ export class EventsController {
     private readonly eventsService: EventsService,
     private readonly fileUploadService: FileUploadService,
     private readonly redisService: RedisService,
-  ) {}
+  ) { }
 
   //danh sách event theo danh mục
   @Get('discovery/categories')
@@ -54,7 +54,6 @@ export class EventsController {
     return this.eventsService.getPastEvents();
   }
 
-  // @UseGuards(JwtAccessGuard)
   @Post()
   @UseInterceptors(
     FileFieldsInterceptor([
@@ -63,7 +62,8 @@ export class EventsController {
       { name: 'org_thumbnail', maxCount: 1 },
     ]),
   )
-  @UseGuards(JwtAccessGuard, PermissionsGuard)
+  @UseGuards(JwtAccessGuard)
+  // @UseGuards(JwtAccessGuard, PermissionsGuard)
   @PermissionRoute(PERMISSION_CODE.CREATE_EVENT, 'events', 'POST', 'Create event')
   async create(
     @Req() req: any,
@@ -76,10 +76,12 @@ export class EventsController {
   ) {
 
     const uploadedFiles = await this.fileUploadService.uploadEventFiles(files);
-    const user = req.user;
+    // const user = req.user;
 
     Object.assign(createEventDto, uploadedFiles);
-    return this.eventsService.createWithOwner(user?.sub, createEventDto);
+    const userId = req.user.sub;
+
+    return this.eventsService.createWithOwner(userId, createEventDto);
   }
 
 
@@ -145,8 +147,6 @@ export class EventsController {
   }
 
   @Get('detail/:id')
-  @UseGuards(JwtAccessGuard, PermissionsGuard)
-  @PermissionRoute(PERMISSION_CODE.GET_EVENT_DETAIL, 'events', 'PATCH', 'Update event')
   getEventDetail(@Param('id') id: string) {
     return this.eventsService.getEventDetail(+id);
   }
@@ -160,9 +160,10 @@ export class EventsController {
     return this.eventsService.findOne(id);
   }
 
-  @Delete(':slug')
-  remove(@Param('slug') slug: string) {
-    return this.eventsService.deleteBySlug(slug);
+
+  @Delete(':id')
+  remove(@Param('id', ParseIntPipe) id: number) {
+    return this.eventsService.delete(id);
   }
 
   @Put('/:eventId/settings')
@@ -205,7 +206,7 @@ export class EventsController {
     // Test set/get
     await this.redisService.set('test:key', { message: 'Hello Redis!' }, 60);
     const value = await this.redisService.get('test:key');
-    
+
     return {
       message: 'Redis test completed',
       setValue: { message: 'Hello Redis!' },
