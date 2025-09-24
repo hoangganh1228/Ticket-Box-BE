@@ -1,12 +1,8 @@
 import {
   Controller,
   Get,
-  Post,
-  Body,
-  Patch,
   Param,
   Delete,
-  Query,
 } from '@nestjs/common';
 import { TicketsService } from './tickets.service';
 

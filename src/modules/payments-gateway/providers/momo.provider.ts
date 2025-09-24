@@ -24,15 +24,16 @@ export class MomoProvider implements PaymentProvider {
     const { endpoint, partnerCode, accessKey, secretKey, redirectUrl, ipnUrl } = this.cfg();
     const requestType = 'payWithMethod';
     const amount = String(input.amount);
-    const orderId = input.orderNumber;         // dùng orderNumber để dễ đối soát
+    const orderId = `${input.orderNumber}`;         // dùng orderNumber để dễ đối soát
     const requestId = `${orderId}-${Date.now()}`;
     const orderInfo = input.description || `Pay ${orderId}`;
     const autoCapture = true;
     const extraData = '';
     const lang = 'vi';
 
+    console.log("input", input);
+
     const { EventId, ShowId } = input;
-    console.log('EventId, ShowId', EventId, ShowId);
     const redirectUrlWithParams = `${redirectUrl}?eventId=${EventId}&showId=${ShowId}&orderCode=${orderId}`;
 
     const rawSignature =
@@ -125,7 +126,7 @@ export class MomoProvider implements PaymentProvider {
 
     const calc = this.sign(raw, secretKey);
     const ok = String(calc).toLowerCase() === String(signature || '').toLowerCase();
-
+    console.log("body", body);
     return {
       isValid: ok,
       orderNumber: orderId,

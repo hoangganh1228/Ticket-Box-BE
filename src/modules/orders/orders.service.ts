@@ -48,9 +48,9 @@ export class OrdersService {
     const order = await this.redisService.get<any>(cacheKey);
     if (!order) throw new NotFoundException('Order not found in cache');
 
-    if (order.status !== 'RESERVED') {
-      throw new BadRequestException(`Invalid booking status: ${order.status}`);
-    }
+    // if (order.status !== 'RESERVED') {
+    //   throw new BadRequestException(`Invalid booking status: ${order.status}`);
+    // }
 
     const pendingPayload = {
       ...order,

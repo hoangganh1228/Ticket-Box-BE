@@ -135,8 +135,6 @@ export class BookingService {
       await queryRunner.connect();
       await queryRunner.startTransaction();
   
-      this.logger.log(`🎫 Processing booking ${bookingData.bookingId} from queue`);
-  
       const existingOrder = await queryRunner.manager.findOne(Orders, {
         where: { order_number: bookingData.orderNumber },
       });
@@ -161,14 +159,12 @@ export class BookingService {
         updated_at: new Date(),
       });
 
-      console.log('items in booking', bookingData.items);
-
       for (const item of bookingData.items) {
-        // Lấy thông tin ticket để có show_id
         const ticket = await queryRunner.manager.findOne(Tickets, {
           where: { id: item.ticket_id },
           relations: ['show']
         });
+        console.log("ticket", ticket);
   
         if (!ticket) {
           throw new Error(`Ticket with ID ${item.ticket_id} not found`);
@@ -176,6 +172,8 @@ export class BookingService {
   
         const totalPrice = item.unit_price * item.quantity;
         const finalPrice = totalPrice - (item.discount_amount || 0);
+        console.log("totalPrice", totalPrice);
+        console.log("finalPrice", finalPrice);
   
         await queryRunner.manager.save(OrderItems, {
           order_id: order.id,
@@ -209,10 +207,10 @@ export class BookingService {
         updated_at: new Date(),
       });
       await queryRunner.commitTransaction();
-      this.logger.log(`🎉 Booking ${bookingData.bookingId} processed successfully - Order ${order.id} created with PENDING status`);
+      this.logger.log(`🎉 Order ${order.id} created with PENDING status`);
     } catch (error) {
       await queryRunner.rollbackTransaction();
-      this.logger.error(`❌ Error processing booking ${bookingData.bookingId}:`, error);
+      this.logger.error(`❌ Error processing orderNumber ${bookingData.orderNumber}:`, error);
       throw error;
     } finally {
       await queryRunner.release();
@@ -221,11 +219,9 @@ export class BookingService {
 
   async getBookingStatus(bookingId: string): Promise<any> {
     const booking = await this.redisService.get(`booking:${bookingId}`);
-    
     if (!booking) {
       throw new NotFoundException('Booking not found');
     }
-
     return booking;
   }
 

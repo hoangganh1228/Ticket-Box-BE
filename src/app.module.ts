@@ -38,7 +38,6 @@ import paymentsConfig from './config/payments.config';
 import { PaymentMethodModule } from './modules/payment-method/payment-method.module';
 import { UserModule } from './modules/user/user.module';
 import { OrderModule } from './modules/order/order.module';
-import { OrderItemModule } from './modules/order-item/order-item.module';
 import { PaymentTransactionModule } from './modules/payment-transaction/payment-transaction.module';
 
 @Module({
@@ -72,7 +71,6 @@ import { PaymentTransactionModule } from './modules/payment-transaction/payment-
     PaymentMethodModule,
     UserModule,
     OrderModule,
-    OrderItemModule,
     PaymentTransactionModule,
   ],
   controllers: [AppController],

@@ -117,7 +117,6 @@ export class MockBankService {
     return `REF${timestamp}${random.toString().padStart(6, '0')}`;
   }
 
-  // Mock webhook for payment status updates
   async simulateWebhook(transactionId: string, status: PAYMENT_STATUS): Promise<any> {
     this.logger.log(`�� Simulating webhook for transaction: ${transactionId}`);
     
