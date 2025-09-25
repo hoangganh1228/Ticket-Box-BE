@@ -37,7 +37,7 @@ export class UserController {
   async uploadProfile(
     @UploadedFile() avatar: Express.Multer.File, // Check for the uploaded file
     @Body() body: any,
-    @Req() req: Request,
+    @Req() req: any,
   ) {
     const userId = req['user'].sub;
 

@@ -211,7 +211,7 @@ export class EventRepository extends BaseRepository<Events> {
       )`,
       )
       .getMany();
-
+          
     return events.map((event) => ({
       id: event.id,
       name: event.name,
