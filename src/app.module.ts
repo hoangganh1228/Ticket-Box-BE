@@ -38,8 +38,6 @@ import googleConfig from './config/google-auth.config';
 import { PaymentMethodModule } from './modules/payment-method/payment-method.module';
 import { UserModule } from './modules/user/user.module';
 import { PaymentTransactionModule } from './modules/payment-transaction/payment-transaction.module';
-import { ServeStaticModule } from '@nestjs/serve-static';
-import { join } from 'path';
 
 @Module({
 

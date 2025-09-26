@@ -13,6 +13,7 @@ import { Orders } from 'src/database/entities/Orders';
 import { Payments } from 'src/database/entities/Payments';
 import { Tickets } from 'src/database/entities/Tickets';
 import { PaymentsGatewayService } from '../payments-gateway/payments-gateway.service';
+import { TTL } from 'src/common/enums/ttl.enum';
 
 @Injectable()
 export class OrdersService {
@@ -26,8 +27,7 @@ export class OrdersService {
     private readonly dataSource: DataSource,
     @Inject(forwardRef(() => PaymentsGatewayService))
     private readonly paymentsGatewayService: PaymentsGatewayService
-
-  ) { }
+  ) {}
 
   async getOrder(orderNumber: string) {
     const order = await this.ordersRepository.findByOrderNumberWithEvent(orderNumber);
@@ -48,9 +48,10 @@ export class OrdersService {
     const order = await this.redisService.get<any>(cacheKey);
     if (!order) throw new NotFoundException('Order not found in cache');
 
-    if (order.status !== 'RESERVED') {
-      throw new BadRequestException(`Invalid booking status: ${order.status}`);
-    }
+    // if (order.status !== 'RESERVED') {
+    //   throw new BadRequestException(`Invalid booking status: ${order.status}`);
+    // }
+
     const pendingPayload = {
       ...order,
       status: ORDER_STATUS.PENDING,
@@ -74,8 +75,8 @@ export class OrdersService {
 
     await this.redisService.set(cacheKey, {
       ...pendingPayload,
-      expiresAt: new Date(Date.now() + 1800 * 1000).toISOString(),
-    }, 1800);
+      expiresAt: new Date(Date.now() + TTL.ORDER * 1000).toISOString(),
+    }, TTL.ORDER);
 
 
     if ((paymentDto.provider || '').toLowerCase() === 'momo') {
@@ -87,6 +88,8 @@ export class OrdersService {
         EventId,
         ShowId,
       });
+
+      console.log("createRes", createRes);
 
       if (!createRes.payUrl) {
         this.logger.warn(`MoMo createPayment failed for ${orderNumber}`, createRes?.raw);
@@ -206,7 +209,8 @@ export class OrdersService {
         .execute();
 
       if (res.affected === 0) {
-        throw new Error(`Not enough ticket quantity for ticket ${item.ticket_id}`);
+        throw new Error(`Not enough ticket quantity for t
+          icket ${item.ticket_id}`);
       }
       await this.redisService.confirmReservation(
         item.ticket_id,
@@ -283,6 +287,7 @@ export class OrdersService {
       }))
     };
   }
+  
   async getUserOrdersAndTicket(userId: number, query: OrderByUserDto) {
     const { status, time } = query;
 

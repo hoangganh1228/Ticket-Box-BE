@@ -191,8 +191,6 @@ export class EventsController {
     return this.eventsService.getPaymentInfo(eventId);
   }
 
-
-
   // Test Redis
   @Get('redis/health')
   async checkRedisHealth() {

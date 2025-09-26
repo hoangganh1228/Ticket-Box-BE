@@ -28,6 +28,7 @@ export class PaymentsGatewayService {
 
   async momoWebhook(body: any) {
     const v = await this.momo.verifyWebhook(body);
+    console.log("v", v);
     if (!v.isValid || !v.orderNumber) return { success: false };
 
     let cache: any = null;
@@ -56,11 +57,9 @@ export class PaymentsGatewayService {
           where: { order_id: order.id },
           select: ['ticket_id', 'quantity'],
         });
-        console.log('dbItems', dbItems);
         if (dbItems?.length) {
           items = dbItems.map(i => ({ ticket_id: i.ticket_id, quantity: i.quantity }));
         }
-        console.log('items', items);
       }
     }
 

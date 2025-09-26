@@ -225,9 +225,7 @@ export class RedisService implements OnModuleInit {
       };
 
       this.logger.log(`🔄 Release attempt for ticket ${ticketId}, user ${userId}, quantity ${quantity}: ${result.status}`);
-      // if (result.status === 'SUCCESS') {
-      //   await this.cleanupReservationHolds(ticketId, userId);
-      // }
+
       
       return result;
     } catch (error) {

@@ -43,30 +43,23 @@ export class BookingProcessor implements OnModuleInit {
   }
 
   private async processBookingRequest(message: any) {
-    const { bookingId, userId, dto, retryCount = 0 } = message;
-    
+    const { dto, retryCount = 0 } = message;
     try {
-      this.logger.log(`�� Processing booking request ${bookingId} (attempt ${retryCount + 1})`);
       
       // Process the booking
       await this.bookingService.processBookingFromQueue(dto);
       
-      this.logger.log(`✅ Booking ${bookingId} processed successfully`);
       
     } catch (error) {
-      this.logger.error(`❌ Error processing booking ${bookingId}:`, error);
       
       // Handle retry logic
       if (retryCount < 3) {
         const delayMs = Math.pow(2, retryCount) * 1000; // Exponential backoff
-        this.logger.log(`🔄 Retrying booking ${bookingId} in ${delayMs}ms`);
-        
         await this.rabbitmqService.requeueWithDelay({
           ...message,
           retryCount: retryCount + 1
         }, delayMs);
       } else {
-        this.logger.error(`💀 Booking ${bookingId} failed after ${retryCount + 1} attempts, sending to DLQ`);
         
         await this.rabbitmqService.publishBookingToDeadLetter({
           ...message,

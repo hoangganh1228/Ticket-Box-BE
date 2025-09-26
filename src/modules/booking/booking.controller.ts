@@ -2,7 +2,6 @@ import { Body, Controller, Get, Param, ParseIntPipe, Post, Req, UseGuards } from
 import { JwtAccessGuard } from '../auth/guards/jwt-access.guard';
 import { BookingService } from './booking.service';
 import { CreateBookingDto } from './dto/create-booking.dto';
-import { ProcessPaymentDto } from '../orders/dto/payment.dto';
 
 @Controller('events/:eventId')
 // @UseGuards(JwtAccessGuard)
@@ -17,7 +16,7 @@ export class BookingController {
   @Post('booking')
   @UseGuards(JwtAccessGuard)
   async createBooking(@Req() req: any, @Body() dto: CreateBookingDto) {
-    const userId = req.user?.sub ?? dto.userId ?? 1; // Fallback for testing
+    const userId = req.user?.sub ?? dto.userId ?? 1; 
     const userEmail = req.user?.email ?? dto.email ?? "test@example.com";
     return this.bookingService.createBooking(userId, dto, userEmail);
   }
@@ -31,6 +30,5 @@ export class BookingController {
   async checkBookingStatus(@Param('orderNumber') orderNumber: string) {
     return this.bookingService.checkBookingStatus(orderNumber);
   }
-
 
 }
