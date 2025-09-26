@@ -21,7 +21,46 @@ export class OrdersRepository extends BaseRepository<Orders> {
   async findByOrderNumberWithEvent(orderNumber: string) {
     return this.repository.findOne({ where: { order_number: orderNumber }, relations: ['event'] });
   }
-
+    async getElectronicTicket(orderNumber: string) {
+    return this.repository.findOne({
+      where: { order_number: orderNumber },
+      relations: ['event', 'user', 'orderItems', 'orderItems.ticket', 'payments', 'event.settings'],
+      select: {
+        id: true,
+        order_number: true,
+        status: true,
+        total_amount: true,
+        final_amount: true,
+        discount_amount: true,
+        user: {
+          id: true,
+          username: true,
+          email: true,
+        },
+        event: {
+          id: true,
+          name: true,
+          banner: true,
+        },
+        orderItems: {
+          id: true,
+          quantity: true,
+          unit_price: true,
+          total_price: true,
+          ticket: {
+            id: true,
+            name: true,
+            start_time: true,
+            end_time: true,
+          },
+        },
+        payments: {
+          id: true,
+          provider: true,
+        },
+      },
+    });
+  }
   // get my-ticket
   async getMyTickets(
     userId: number,

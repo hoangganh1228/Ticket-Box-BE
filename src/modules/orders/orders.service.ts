@@ -43,7 +43,7 @@ export class OrdersService {
 
   async createPayment(orderNumber: string, userId: number, paymentDto: ProcessPaymentDto) {
     const { currency, method, provider, EventId, ShowId } = paymentDto;
-    
+
     const cacheKey = `order:${orderNumber}`;
     const order = await this.redisService.get<any>(cacheKey);
     if (!order) throw new NotFoundException('Order not found in cache');
@@ -102,7 +102,7 @@ export class OrdersService {
 
     }
   }
-  
+
   private async waitForOrderCreated(orderNumber: string, timeoutMs: number): Promise<void> {
     const startTime = Date.now();
 
@@ -158,7 +158,7 @@ export class OrdersService {
       }
       // 4. Xử lý theo kết quả thanh toán
       if (payload.status === ORDER_STATUS.PAID) {
-        if(order.email) {
+        if (order.email) {
           await this.rabbitmqService.publishEmailNotification({
             to: order.email,
             subject: `Thanh toán thành công đơn ${order.order_number}`,
@@ -210,7 +210,7 @@ export class OrdersService {
       }
       await this.redisService.confirmReservation(
         item.ticket_id,
-        userId, 
+        userId,
         item.quantity
       );
     }
@@ -300,7 +300,12 @@ export class OrdersService {
 
     return this.ordersRepository.getMyTickets(userId, statusOrder, compareTime, date);
   }
-   async getOrderStatus (status : string, timeline : string, user : any) {
+  async getOrderStatus(status: string, timeline: string, user: any) {
     return this.ordersRepository.getOrderStatus(status, timeline, user);
+  }
+  async getElectronicTicket(orderNumber: string) {
+    const order = await this.ordersRepository.getElectronicTicket(orderNumber);
+    if (!order) throw new NotFoundException('Order was not found');
+    return order;
   }
 }

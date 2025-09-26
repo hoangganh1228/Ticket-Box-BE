@@ -16,10 +16,14 @@ export class OrdersController {
     const userId = req.user.sub;
     return this.ordersService.getUserOrdersAndTicket(userId, query);
   }
-
+  
   @Get(':orderNumber')
   getOrder(@Param('orderNumber') orderNumber: string) {
     return this.ordersService.getOrder(orderNumber);
+  }
+  @Get(':orderNumber/electronic-ticket')
+  getElectronicTicket(@Param('orderNumber') orderNumber: string) {
+    return this.ordersService.getElectronicTicket(orderNumber);
   }
 
   @Get(':orderNumber/cache')

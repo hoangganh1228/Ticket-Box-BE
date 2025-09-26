@@ -77,8 +77,8 @@ export class Orders extends BaseEntity {
   @ManyToOne(() => Events, (event) => event.orders)
   @JoinColumn({ name: 'event_id' })
   event: Events;
-
   @OneToMany(() => OrderItems, (orderItem) => orderItem.order)
+  @JoinColumn({ name: 'order_id' })
   orderItems: OrderItems[];
 
   @OneToMany(() => Payments, (payment) => payment.order)

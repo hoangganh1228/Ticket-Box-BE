@@ -37,7 +37,6 @@ import { PaymentsGatewayModule } from './modules/payments-gateway/payments-gatew
 import paymentsConfig from './config/payments.config';
 import { PaymentMethodModule } from './modules/payment-method/payment-method.module';
 import { UserModule } from './modules/user/user.module';
-import { OrderItemModule } from './modules/order-item/order-item.module';
 import { PaymentTransactionModule } from './modules/payment-transaction/payment-transaction.module';
 import { ServeStaticModule } from '@nestjs/serve-static';
 import { join } from 'path';
@@ -73,7 +72,6 @@ import { join } from 'path';
     CloudinaryModule,
     PaymentMethodModule,
     UserModule,
-    OrderItemModule,
     PaymentTransactionModule,
   ],
   controllers: [AppController],
