@@ -14,7 +14,6 @@ import { JwtAccessGuard } from './guards/jwt-access.guard';
 import { RegisterDto } from './dto/register.dto';
 import { LoginDto } from './dto/login.dto';
 import { JwtRefreshGuard } from './guards/jwt-refresh.guard';
-import { UserService } from '../user/user.service';
 import { GoogleOAuthGuard } from 'src/common/guards/google-auth.guard';
 import { vnpConfig } from 'src/config/vnpay.config';
 
@@ -27,12 +26,11 @@ export class AuthController {
   @UseGuards(GoogleOAuthGuard)
   @Get('google/login')
   googleLogin() {
-
   }
 
   @UseGuards(GoogleOAuthGuard)
   @Get('google/callback')
-  async googleCallBack(@Req() req:any, @Res() res : Response ) {
+  async googleCallBack(@Req() req: any, @Res() res: Response) {
 
     console.log(2);
     const user = req.user

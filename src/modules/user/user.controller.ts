@@ -9,13 +9,11 @@ import {
 } from '@nestjs/common';
 import { UserService } from './user.service';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { AuthGuard } from 'src/common/guard/auth.guard';
 import { diskStorage } from 'multer';
 import { v4 as uuidv4 } from 'uuid';
-import * as path from 'path';
-import { Request } from 'express';
 import { JwtAccessGuard } from '../auth/guards/jwt-access.guard';
-
+import * as fs from 'fs';
+import * as path from 'path';
 @Controller('users')
 export class UserController {
   constructor(private readonly userService: UserService) { }
@@ -44,9 +42,17 @@ export class UserController {
     // Check if the avatar file exists
     let avatarPath: string | null = null;
     if (avatar) {
+      const currentUser = await this.userService.findById(userId);
+      if (currentUser?.avatar) {
+        const oldAvatarPath = path.join(process.cwd(), currentUser.avatar);
+        // Check if the old file exists and delete it
+        if (fs.existsSync(oldAvatarPath)) {
+          fs.unlinkSync(oldAvatarPath);
+          console.log(`Deleted old avatar: ${oldAvatarPath}`);
+        }
+      }
       avatarPath = `/uploads/${avatar.filename}`;
     }
-
     const updatedUser = await this.userService.uploadProfile(+userId, avatarPath, body);
     return updatedUser;
   }

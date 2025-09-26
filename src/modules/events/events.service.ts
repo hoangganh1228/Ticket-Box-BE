@@ -110,7 +110,7 @@ export class EventsService extends BaseService<Events> {
 
   async publish(eventId: number) {
     const event = await this.eventsRepo.findById(eventId);
-    if(!event) throw new NotFoundException(`Event with id "${eventId}" not found`);
+    if (!event) throw new NotFoundException(`Event with id "${eventId}" not found`);
     if (!event) throw new NotFoundException(`Event with id "${eventId}" not found`);
     event.status = ApprovalStatus.PENDING;
     return this.eventsRepo.update(eventId, event);
@@ -127,11 +127,11 @@ export class EventsService extends BaseService<Events> {
 
     // Nếu không có trong cache, lấy từ database
     const event = await this.eventsRepo.findById(id);
-    
+
     // Lưu vào cache
     await this.redisService.setEvent(id, event, 3600); // Cache 1 giờ
     console.log('💾 Event saved to cache');
-    
+
     return event;
   }
 
@@ -172,16 +172,33 @@ export class EventsService extends BaseService<Events> {
       where: { event_id: eventId },
     });
     if (existingSetting) {
+      const checkUrlExists = await this.settingRepo.findOne({
+        where: { url: dto.url },
+      });
+      if (checkUrlExists && checkUrlExists.id !== existingSetting.id) {
+        throw new HttpException(
+          'URL already exists for another setting',
+          HttpStatus.BAD_REQUEST,
+        );
+      }
       await this.settingRepo.update(existingSetting.id, {
         ...dto,
         event_id: eventId,
         updated_at: new Date(),
       });
-
       return this.settingRepo.findOne({
         where: { id: existingSetting.id },
       });
     } else {
+      const checkUrlExists = await this.settingRepo.findOne({
+        where: { url: dto.url },
+      });
+      if (checkUrlExists) {
+        throw new HttpException(
+          'URL already exists for another setting',
+          HttpStatus.BAD_REQUEST,
+        );
+      }
       return this.settingRepo.create({
         ...dto,
         event_id: eventId,

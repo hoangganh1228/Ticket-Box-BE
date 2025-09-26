@@ -25,6 +25,7 @@ export class EventsRepository extends BaseRepository<Events> {
         shows: {
           tickets: true,
         },
+        settings: true,
       },
     });
     if (!event) {

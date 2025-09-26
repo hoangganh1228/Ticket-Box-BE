@@ -5,9 +5,9 @@ import { AuthService } from 'src/modules/auth/auth.service';
 import * as bcrypt from 'bcrypt';
 
 @Injectable()
-export class GoogleStrategy extends PassportStrategy(Strategy,'google') {
+export class GoogleStrategy extends PassportStrategy(Strategy, 'google') {
   constructor(
-    private auth : AuthService
+    private auth: AuthService
   ) {
     super({
       clientID: process.env.GOOGLE_CLIENT_ID!,
@@ -25,10 +25,8 @@ export class GoogleStrategy extends PassportStrategy(Strategy,'google') {
     profile: any,
     done: VerifyCallback,
   ) {
-
-    console.log('profile',profile);
     const hashedPassword = await bcrypt.hash(profile.emails[0].value, 10);
-    const user = await this.auth.validateGoogleUser({ email : profile.emails[0].value, username : profile.displayName, password : hashedPassword, role_id : 2 })
+    const user = await this.auth.validateGoogleUser({ email: profile.emails[0].value, username: profile.displayName })
     done(null, user);
   }
 }

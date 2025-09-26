@@ -39,7 +39,7 @@ export class AuthService {
     return { access_token, refresh_token };
   }
 
-  async register(dto: { email: string; password: string }) {
+  async register(dto: { email: string; password: string; username?: string }) {
     const existingUser = await this.usersService.findByEmail(dto.email);
     if (existingUser) {
       throw new UnauthorizedException('Email already in use');
@@ -54,18 +54,18 @@ export class AuthService {
       email: dto.email,
       password: hashedPassword,
       role_id: role.id,
+      username: dto.username || dto.email.split('@')[0],
       slug,
     });
     return newUser;
   }
 
 
-  async validateGoogleUser (googleUser : any) {
-
-    console.log('googleUser',googleUser);
+  async validateGoogleUser(googleUser: any) {
+    const { email, username } = googleUser;
 
     const user = await this.usersService.findByEmail(googleUser.email)
-    if(user) return user;
-    return await this.usersService.create(googleUser)
+    if (user) return user;
+    return await this.register({ email, password: email, username });
   }
 }

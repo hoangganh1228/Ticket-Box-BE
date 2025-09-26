@@ -173,7 +173,10 @@ export class EventsController {
   ) {
     return this.eventsService.createSetting(eventId, createSettingDto)
   }
-
+  @Get('/:eventId/settings')
+  getSetting(@Param('eventId', ParseIntPipe) eventId: number) {
+    return this.eventsService.getSettings(eventId);
+  }
   @Put(':eventId/payment-info')
   createPaymentInfo(
     @Param('eventId', ParseIntPipe) eventId: number,

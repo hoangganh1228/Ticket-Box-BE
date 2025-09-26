@@ -54,7 +54,7 @@ export class EventRepository extends BaseRepository<Events> {
     const events = await this.eventRepo
       .createQueryBuilder('event')
       .innerJoin('event.settings', 'settings')
-      .select(['event.id', 'event.thumbnail', 'settings.link'])
+      .select(['event.id', 'event.thumbnail', 'settings.link', 'settings.url'])
       .where(`event.${flagField} = :flag`, { flag: true })
       .orderBy('event.id', 'DESC')
       .getMany();
@@ -64,7 +64,7 @@ export class EventRepository extends BaseRepository<Events> {
       events: events.map((event) => ({
         id: event.id,
         imageUrl: event.thumbnail,
-        deeplink: event.settings[0]?.link || null,
+        deeplink: event.settings[0]?.url || '',
       })),
     };
   }
@@ -218,12 +218,12 @@ export class EventRepository extends BaseRepository<Events> {
       slug: event.slug,
       imageUrl: event.thumbnail,
       orgLogoUrl: event.org_thumbnail,
-      day: event.shows[0]?.time_start ?? null,
-      price: event.shows[0]?.tickets[0]?.price ?? null,
+      day: event.shows[0]?.time_start ?? '',
+      price: event.shows[0]?.tickets[0]?.price ?? '',
       isFree: event.shows[0]?.tickets[0]?.is_free ?? false,
       originalId: event.id,
-      deeplink: event.settings[0]?.link,
-      category: event.category?.name ?? null,
+      deeplink: event.settings[0]?.url ?? '',
+      category: event.category?.name ?? '',
     }));
   }
 
