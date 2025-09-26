@@ -15,12 +15,37 @@ import { RegisterDto } from './dto/register.dto';
 import { LoginDto } from './dto/login.dto';
 import { JwtRefreshGuard } from './guards/jwt-refresh.guard';
 import { UserService } from '../user/user.service';
+import { GoogleOAuthGuard } from 'src/common/guards/google-auth.guard';
+import { vnpConfig } from 'src/config/vnpay.config';
 
 @Controller('auth')
 export class AuthController {
   constructor(
     private auth: AuthService,
   ) { }
+
+  @UseGuards(GoogleOAuthGuard)
+  @Get('google/login')
+  googleLogin() {
+
+  }
+
+  @UseGuards(GoogleOAuthGuard)
+  @Get('google/callback')
+  async googleCallBack(@Req() req:any, @Res() res : Response ) {
+
+    console.log(2);
+    const user = req.user
+    const { access_token, refresh_token } = await this.auth.signTokens(user);
+    res.cookie('refresh_token', refresh_token, {
+      httpOnly: true,
+      secure: false,
+      sameSite: 'lax',
+      maxAge: 7 * 24 * 60 * 60 * 1000,
+    });
+
+    return res.redirect(`${vnpConfig.frontend_Success_Url}/auth?token=${access_token}&user=${encodeURIComponent(JSON.stringify(user))}`);
+  }
 
   @HttpCode(201)
   @Post('register')

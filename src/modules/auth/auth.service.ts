@@ -58,4 +58,14 @@ export class AuthService {
     });
     return newUser;
   }
+
+
+  async validateGoogleUser (googleUser : any) {
+
+    console.log('googleUser',googleUser);
+
+    const user = await this.usersService.findByEmail(googleUser.email)
+    if(user) return user;
+    return await this.usersService.create(googleUser)
+  }
 }

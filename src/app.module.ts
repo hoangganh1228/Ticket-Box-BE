@@ -25,7 +25,6 @@ import { TicketsModule } from './modules/tickets/tickets.module';
 import cloudinaryConfig from './config/cloudinary.config';
 import { CloudinaryModule } from './common/cloudinary/cloudinary.module';
 import redisConfig from './config/redis.config';
-
 import { UserRolePermissionModule } from './modules/user-role-permission/user-role-permission.module';
 import { BookingModule } from './modules/booking/booking.module';
 import { OrdersModule } from './modules/orders/orders.module';
@@ -35,6 +34,7 @@ import securityConfig from './config/security.config';
 import { SecurityModule } from './modules/security/security.module';
 import { PaymentsGatewayModule } from './modules/payments-gateway/payments-gateway.module';
 import paymentsConfig from './config/payments.config';
+import googleConfig from './config/google-auth.config';
 import { PaymentMethodModule } from './modules/payment-method/payment-method.module';
 import { UserModule } from './modules/user/user.module';
 import { PaymentTransactionModule } from './modules/payment-transaction/payment-transaction.module';
@@ -47,7 +47,7 @@ import { join } from 'path';
     ConfigModule.forRoot({
       isGlobal: true,
       envFilePath: ['.env'],
-      load: [cloudinaryConfig, redisConfig, securityConfig, paymentsConfig],
+      load: [cloudinaryConfig, redisConfig, securityConfig, paymentsConfig, googleConfig],
     }),
     ScheduleModule.forRoot(),
     UserRolePermissionModule,
