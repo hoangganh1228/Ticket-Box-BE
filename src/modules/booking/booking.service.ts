@@ -164,7 +164,6 @@ export class BookingService {
           where: { id: item.ticket_id },
           relations: ['show']
         });
-        console.log("ticket", ticket);
   
         if (!ticket) {
           throw new Error(`Ticket with ID ${item.ticket_id} not found`);
@@ -172,8 +171,6 @@ export class BookingService {
   
         const totalPrice = item.unit_price * item.quantity;
         const finalPrice = totalPrice - (item.discount_amount || 0);
-        console.log("totalPrice", totalPrice);
-        console.log("finalPrice", finalPrice);
   
         await queryRunner.manager.save(OrderItems, {
           order_id: order.id,

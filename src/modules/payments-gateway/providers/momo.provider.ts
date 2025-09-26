@@ -24,17 +24,16 @@ export class MomoProvider implements PaymentProvider {
     const { endpoint, partnerCode, accessKey, secretKey, redirectUrl, ipnUrl } = this.cfg();
     const requestType = 'payWithMethod';
     const amount = String(input.amount);
-    const orderId = `${input.orderNumber}`;         // dùng orderNumber để dễ đối soát
+    const orderId = `${input.orderNumber}-${Date.now()}`;         // dùng orderNumber để dễ đối soát
     const requestId = `${orderId}-${Date.now()}`;
     const orderInfo = input.description || `Pay ${orderId}`;
     const autoCapture = true;
     const extraData = '';
     const lang = 'vi';
 
-    console.log("input", input);
 
     const { EventId, ShowId } = input;
-    const redirectUrlWithParams = `${redirectUrl}?eventId=${EventId}&showId=${ShowId}&orderCode=${orderId}`;
+    const redirectUrlWithParams = `${redirectUrl}?eventId=${EventId}&showId=${ShowId}&orderCode=${input.orderNumber}`;
 
     const rawSignature =
       `accessKey=${accessKey}` +
@@ -68,13 +67,14 @@ export class MomoProvider implements PaymentProvider {
       signature,
     };
 
+    console.log("reqBody", reqBody);
+
     const { data } = await axios.post(endpoint, reqBody, {
       headers: { 'Content-Type': 'application/json' },
       timeout: 10000,
       validateStatus: () => true,
     });
 
-    // MoMo trả resultCode === 0 là OK
     if (Number(data?.resultCode) !== 0) {
       return { payUrl: undefined, raw: data };
     }
@@ -126,15 +126,14 @@ export class MomoProvider implements PaymentProvider {
 
     const calc = this.sign(raw, secretKey);
     const ok = String(calc).toLowerCase() === String(signature || '').toLowerCase();
-    console.log("body", body);
+    const orderNumber = orderId.split('-')[0];
     return {
       isValid: ok,
-      orderNumber: orderId,
+      orderNumber,
       providerTransactionId: transId,
       amount: Number(amount || 0),
       status: ok && Number(resultCode) === 0 ? 'SUCCESS' : 'FAILED',
       raw: body,
     };
   }
-
 }
