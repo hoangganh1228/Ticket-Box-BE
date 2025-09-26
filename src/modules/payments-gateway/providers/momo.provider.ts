@@ -31,9 +31,11 @@ export class MomoProvider implements PaymentProvider {
     const extraData = '';
     const lang = 'vi';
 
-
     const { EventId, ShowId } = input;
-    const redirectUrlWithParams = `${redirectUrl}?eventId=${EventId}&showId=${ShowId}&orderCode=${input.orderNumber}`;
+
+    const successUrl = `${redirectUrl}?eventId=${EventId}&showId=${ShowId}&orderCode=${input.orderNumber}&status=success`;
+    const failUrl = `${redirectUrl}?eventId=${EventId}&showId=${ShowId}&orderCode=${input.orderNumber}&status=fail`;
+    const redirectUrlWithParams = successUrl;
 
     const rawSignature =
       `accessKey=${accessKey}` +
