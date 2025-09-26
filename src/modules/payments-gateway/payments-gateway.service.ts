@@ -36,7 +36,6 @@ export class PaymentsGatewayService {
       cache = await this.redisService.get(`order:${v.orderNumber}`);
     } catch {}
     
-    
     let userId = cache?.userId ?? 0;
     let items =
       Array.isArray(cache?.items)
@@ -50,7 +49,6 @@ export class PaymentsGatewayService {
       const order = await this.dataSource.getRepository(Orders).findOne({
         where: { order_number: v.orderNumber },
       });
-      console.log('order', order);
       if (order) {
         userId = userId || order.user_id;
         const dbItems = await this.dataSource.getRepository(OrderItems).find({

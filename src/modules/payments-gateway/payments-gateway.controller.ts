@@ -21,9 +21,16 @@ export class PaymentsGatewayController {
 
 	@Get('momo/return')
 	async momoReturn(@Query() query: any, @Res() res: any) {
-		const { eventId, showId, orderCode } = query;
-		//events/${eventId}/bookings/${showId}/${orderCode}
-		return res.redirect(302, `${vnpConfig.frontend_Success_Url}/events/${eventId}/bookings/${showId}/${orderCode}`);
+		const { eventId, showId, orderCode, resultCode } = query;
+
+    const isSuccess = resultCode === '0';
+
+		if(isSuccess) {
+			return res.redirect(302, `${vnpConfig.frontend_Success_Url}/events/${eventId}/bookings/${showId}/${orderCode}?status=success`);
+		} else {
+			return res.redirect(302, `${vnpConfig.frontend_Success_Url}/events/${eventId}/bookings/${showId}/${orderCode}?status=fail`);
+		}
+
 	}
 
 	@Post('momo/webhook')
