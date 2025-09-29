@@ -13,6 +13,8 @@ import { PermissionsGuard } from '../../common/guards/permisson.guard';
 import { PermissionRoute } from '../../common/decorators/permission.decorator';
 import { PERMISSION_CODE, PERMISSION_PATH } from '../../common/constants/permission.constant';
 import { PermissionEventGuard } from 'src/common/guards/permissionEvent.guard';
+import { PaginationQueryDto } from 'src/common/dto/pagination-query.dto';
+import { getMyEventDto } from './dto/get-my-event.dto';
 
 @Controller('events')
 export class EventsController {
@@ -34,24 +36,14 @@ export class EventsController {
     return this.eventsService.findAll();
   }
 
-  @Get('/draft')
-  getDraftEvents() {
-    return this.eventsService.getDraftEvents();
-  }
-
-  @Get('/pending')
-  getPendingEvents() {
-    return this.eventsService.getPendingEvents();
-  }
-
-  @Get('/upcoming')
-  getUpcomingEvents() {
-    return this.eventsService.getUpcomingEvents();
-  }
-
-  @Get('/past')
-  getPastEvents() {
-    return this.eventsService.getPastEvents();
+  @Get('my-events')
+  @UseGuards(JwtAccessGuard)
+  getMyEvents(@Req() req: any,
+    @Query() pagination: PaginationQueryDto,
+    @Query() type: getMyEventDto
+  ) {
+    const userId = req.user.sub;
+    return this.eventsService.getMyEvents(userId, pagination, type);
   }
 
   @Post()

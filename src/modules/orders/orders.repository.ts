@@ -21,7 +21,7 @@ export class OrdersRepository extends BaseRepository<Orders> {
   async findByOrderNumberWithEvent(orderNumber: string) {
     return this.repository.findOne({ where: { order_number: orderNumber }, relations: ['event'] });
   }
-    async getElectronicTicket(orderNumber: string) {
+  async getElectronicTicket(orderNumber: string) {
     return this.repository.findOne({
       where: { order_number: orderNumber },
       relations: ['event', 'user', 'orderItems', 'orderItems.ticket', 'payments', 'event.settings'],
@@ -61,14 +61,44 @@ export class OrdersRepository extends BaseRepository<Orders> {
       },
     });
   }
+  flattenOrder(order: any): any {
+    const flat: any = {};
+
+    for (const key in order) {
+      if (key !== 'event') {
+        flat[`orders_${key}`] = order[key];
+      }
+    }
+
+    if (order.event) {
+      for (const key in order.event) {
+        if (key !== 'shows') {
+          flat[`event_${key}`] = order.event[key];
+        }
+      }
+
+      if (Array.isArray(order.event.shows)) {
+        const show = order.event.shows[0];
+        if (show) {
+          for (const key in show) {
+            flat[`shows_${key}`] = show[key];
+          }
+        }
+      }
+    }
+
+    return flat;
+  }
+
   // get my-ticket
   async getMyTickets(
     userId: number,
     status: any,
     compareTime: string,
     date: string,
+    page: number = 1,
+    limit: number = 10,
   ): Promise<any> {
-
     const qb = this.orderRepo
       .createQueryBuilder('orders')
       .innerJoin('events', 'event', 'event.id = orders.event_id')
@@ -87,15 +117,26 @@ export class OrdersRepository extends BaseRepository<Orders> {
       qb.andWhere(`shows.time_end ${compareTime} :date`, { date });
     }
 
-    const data = await qb
-      .select([
-        'event', 'shows', 'orders'
-      ])
-      .orderBy('orders.created_at', 'DESC')
-      .getRawMany();
+    const total = await qb.clone().getCount();
 
-    return data;
+    const offset = (page - 1) * limit;
+
+    const data = await qb
+      .clone()
+      .innerJoinAndSelect('orders.event', 'event1')
+      .innerJoinAndSelect('event1.shows', 'shows1')
+      .orderBy('orders.created_at', 'DESC')
+      .skip(offset)
+      .take(limit)
+      .getMany();
+
+    return {
+      data,
+      total,
+    };
   }
+
+
   async getOrderStatus(status: string, timeline: string, user: any) {
 
     const now = new Date();

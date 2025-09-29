@@ -14,6 +14,8 @@ import { Payments } from 'src/database/entities/Payments';
 import { Tickets } from 'src/database/entities/Tickets';
 import { PaymentsGatewayService } from '../payments-gateway/payments-gateway.service';
 import { TTL } from 'src/common/enums/ttl.enum';
+import { PaginationQueryDto } from 'src/common/dto/pagination-query.dto';
+import { responseCustomize } from 'src/common/utils/responseCustomize';
 
 @Injectable()
 export class OrdersService {
@@ -27,7 +29,7 @@ export class OrdersService {
     private readonly dataSource: DataSource,
     @Inject(forwardRef(() => PaymentsGatewayService))
     private readonly paymentsGatewayService: PaymentsGatewayService
-  ) {}
+  ) { }
 
   async getOrder(orderNumber: string) {
     const order = await this.ordersRepository.findByOrderNumberWithEvent(orderNumber);
@@ -287,10 +289,12 @@ export class OrdersService {
       }))
     };
   }
-  
-  async getUserOrdersAndTicket(userId: number, query: OrderByUserDto) {
-    const { status, time } = query;
 
+  async getUserOrdersAndTicket(userId: number, query: OrderByUserDto, pagination: PaginationQueryDto) {
+    const { status, time } = query;
+    const { page, limit, order = 'ASC', sortBy = 'id', search } = pagination;
+    const pageNumber = parseInt(String(page), 10);
+    const limitNumber = parseInt(String(limit), 10);
     const statusMapping: Record<string, string[]> = {
       success: ['paid', 'confirmed'],
       processing: ['pending'],
@@ -303,7 +307,8 @@ export class OrdersService {
     const date = new Date().toISOString();
     const compareTime = time === 'upcoming' ? '>' : time ? '<' : '';
 
-    return this.ordersRepository.getMyTickets(userId, statusOrder, compareTime, date);
+    const { data, total } = await this.ordersRepository.getMyTickets(userId, statusOrder, compareTime, date, pageNumber, limitNumber);
+    return responseCustomize(data, total, pageNumber, limitNumber);
   }
   async getOrderStatus(status: string, timeline: string, user: any) {
     return this.ordersRepository.getOrderStatus(status, timeline, user);

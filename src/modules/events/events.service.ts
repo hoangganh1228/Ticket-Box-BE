@@ -18,6 +18,10 @@ import { PaymentEventRepository } from './repositories/payment-event.repository'
 import { ApprovalStatus } from 'src/common/enums/event.enum';
 import { RedisService } from 'src/common/redis/redis.service';
 import { UpdateEventDto } from './dto/update-event.dto';
+import { PaginationQueryDto } from 'src/common/dto/pagination-query.dto';
+import { getMyEventDto } from './dto/get-my-event.dto';
+import { Like } from 'typeorm';
+import { responseCustomize } from 'src/common/utils/responseCustomize';
 
 @Injectable()
 export class EventsService extends BaseService<Events> {
@@ -241,8 +245,30 @@ export class EventsService extends BaseService<Events> {
     return this.paymentRepo.findByEventId(eventId);
   }
 
-  async getDraftEvents() {
-    return this.eventsRepo.findAll({ where: { status: ApprovalStatus.DRAFT } });
+  async getDraftEvents(userId, pagination: PaginationQueryDto) {
+    const { page, limit, search } = pagination;
+    const pageNumber = parseInt(String(page), 10);
+    const limitNumber = parseInt(String(limit), 10);
+    let whereConditions: any = {
+      status: ApprovalStatus.DRAFT,
+      created_by: userId,
+    };
+    if (search) {
+      whereConditions = [
+        { ...whereConditions, name: Like(`%${search}%`) },
+        { ...whereConditions, name_address: Like(`%${search}%`) },
+        { ...whereConditions, district: Like(`%${search}%`) },
+        { ...whereConditions, province: Like(`%${search}%`) },
+        { ...whereConditions, ward: Like(`%${search}%`) },
+      ];
+    }
+    const [data, total] = await this.eventsRepo.findAndCount({
+      order: { created_at: 'DESC' },
+      skip: (pageNumber - 1) * limitNumber,
+      take: limitNumber,
+      where: whereConditions,
+    });
+    return responseCustomize(data, total, pageNumber, limitNumber);
   }
 
   async getUpcomingEvents() {
@@ -258,7 +284,7 @@ export class EventsService extends BaseService<Events> {
     return events.filter(e => e.shows?.length && new Date(e.shows[0].time_start) > now);
   }
 
-  async getPastEvents() {
+  async getPastEvents(userId, pagination: PaginationQueryDto) {
     const now = new Date();
     const events = await this.eventsRepo.findAll({
       relations: { shows: true },
@@ -278,10 +304,48 @@ export class EventsService extends BaseService<Events> {
     return events.filter(e => e.shows?.length && new Date(getLastEnd(e.shows)) < now);
   }
 
-  async getPendingEvents() {
-    return this.eventsRepo.findAll({
-      where: { status: ApprovalStatus.PENDING },
-      order: { created_at: 'DESC' }
+  async getPendingEvents(userId, pagination: PaginationQueryDto) {
+    const { page, limit, search } = pagination;
+    const pageNumber = parseInt(String(page), 10);
+    const limitNumber = parseInt(String(limit), 10);
+
+    let where: any = {
+      status: ApprovalStatus.PENDING,
+      created_by: userId,
+    };
+
+    if (search) {
+      where = [
+        { ...where, name: Like(`%${search}%`) },
+        { ...where, name_address: Like(`%${search}%`) },
+        { ...where, district: Like(`%${search}%`) },
+        { ...where, province: Like(`%${search}%`) },
+        { ...where, ward: Like(`%${search}%`) },
+      ];
+    }
+
+    const [data, total] = await this.eventsRepo.findAndCount({
+      order: { created_at: 'DESC' },
+      skip: (pageNumber - 1) * limitNumber,
+      take: limitNumber,
+      where,
     });
+
+    return responseCustomize(data, total, pageNumber, limitNumber);
+  }
+
+  async getMyEvents(userId: number, pagination: PaginationQueryDto, type: getMyEventDto) {
+    switch (type.type) {
+      case 'draft':
+        return this.getDraftEvents(userId, pagination);
+      case 'pending':
+        return this.getPendingEvents(userId, pagination);
+      case 'upcoming':
+        return this.getUpcomingEvents();
+      case 'past':
+        return this.getPastEvents(userId, pagination);
+      default:
+        return this.getPendingEvents(userId, pagination);
+    }
   }
 }
