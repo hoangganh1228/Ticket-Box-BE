@@ -42,7 +42,7 @@ export class EventRepository extends BaseRepository<Events> {
         ORDER BY t.price ASC
         LIMIT 1
       )`,
-    );
+      );
   }
 
   private async getEventsByType(options: {
@@ -211,7 +211,7 @@ export class EventRepository extends BaseRepository<Events> {
       )`,
       )
       .getMany();
-          
+
     return events.map((event) => ({
       id: event.id,
       name: event.name,
@@ -265,8 +265,12 @@ export class EventRepository extends BaseRepository<Events> {
     page: number;
     limit: number;
     skip: number;
+    fromDate?: Date;
+    toDate?: Date;
   }): Promise<any> {
-    const { q, cate, page, limit, skip } = params;
+    const { q, cate, page, limit, skip, fromDate, toDate } = params;
+
+    if (toDate) toDate.setHours(23, 59, 59, 999);
 
     const qb = await this.eventRepo
       .createQueryBuilder('event')
@@ -309,11 +313,15 @@ export class EventRepository extends BaseRepository<Events> {
         'setting.link AS deeplink',
       ])
       .skip(skip)
-      .take(limit)
+      .take(limit);
     if (q) {
       qb.where('LOWER(event.name) LIKE LOWER(:name)', { name: `%${q}%` });
     } else if (cate) {
       qb.where('category.slug = :slug', { slug: cate });
+    }
+
+    if (fromDate && toDate) {
+      qb.andWhere('show.time_start >= :from AND show.time_start <= :to', { from: fromDate, to: toDate });
     }
 
     return qb.getRawMany();
@@ -348,10 +356,10 @@ export class EventRepository extends BaseRepository<Events> {
     const futureShows = event.shows.filter((s) => new Date(s.time_start) > now);
     const nearestShow = futureShows.length
       ? futureShows.reduce(
-        (nearest, s) =>
-          new Date(s.time_start) < new Date(nearest.time_start) ? s : nearest,
-        futureShows[0],
-      )
+          (nearest, s) =>
+            new Date(s.time_start) < new Date(nearest.time_start) ? s : nearest,
+          futureShows[0],
+        )
       : null;
 
     return {
@@ -414,5 +422,3 @@ export class EventRepository extends BaseRepository<Events> {
     return Object.values(categoriesMap);
   }
 }
-    
-    
