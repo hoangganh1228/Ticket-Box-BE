@@ -129,12 +129,8 @@ export class EventsController {
     @Query("q") q?: string,
     @Query("cate") cate?: string,
     @Query('page') page = '1',
-    @Query('limit') limit = '20',
+    @Query('limit') limit = '5',
   ) {
-
-    console.log('q', q);
-
-
     return this.eventsService.searchEvents({ q, cate, page: parseInt(page), limit: parseInt(limit) });
   }
 
