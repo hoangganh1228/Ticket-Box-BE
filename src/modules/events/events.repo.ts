@@ -121,7 +121,7 @@ export class EventRepository extends BaseRepository<Events> {
         orgLogoUrl: event.org_thumbnail,
         day: firstShow?.time_start?.toISOString() ?? null,
         price: minTicket?.price ?? null,
-        deeplink: event.settings[0]?.link,
+        deeplink: event.settings[0]?.url,
         isFree: (minTicket?.price ?? 0) === 0,
       });
     });
@@ -151,7 +151,7 @@ export class EventRepository extends BaseRepository<Events> {
           isFree: (minTicket?.price ?? 0) === 0,
           imageUrl: event.thumbnail,
           orgLogoUrl: event.org_thumbnail,
-          deeplink: event.settings[0]?.link,
+          deeplink: event.settings[0]?.url,
           day: firstShow?.time_start?.toISOString() ?? null,
         };
       }),
@@ -243,7 +243,7 @@ export class EventRepository extends BaseRepository<Events> {
       time_start: event.shows[0]?.time_start?.toISOString() ?? null,
       time_end: event.shows[0]?.time_end?.toISOString() ?? null,
       price: event.shows[0]?.tickets[0]?.price ?? null,
-      deeplink: event.settings[0]?.link,
+      deeplink: event.settings[0]?.url,
       isFree: (event.shows[0]?.tickets[0]?.price ?? 0) === 0,
     }));
 
@@ -319,10 +319,6 @@ export class EventRepository extends BaseRepository<Events> {
       qb.where('LOWER(event.name) LIKE LOWER(:name)', { name: `%${q}%` });
     } else if (cate) {
       qb.where('category.slug = :slug', { slug: cate });
-    }
-
-    if (fromDate && toDate) {
-      qb.andWhere('show.time_start >= :from AND show.time_start <= :to', { from: fromDate, to: toDate });
     }
 
     return qb.getRawMany();
@@ -415,7 +411,7 @@ export class EventRepository extends BaseRepository<Events> {
         orgLogoUrl: event.org_thumbnail,
         day: firstShow?.time_start?.toISOString() ?? null,
         price: minTicket?.price ?? null,
-        deeplink: event.settings[0]?.link,
+        deeplink: event.settings[0]?.url,
         isFree: (minTicket?.price ?? 0) === 0,
       });
     });
