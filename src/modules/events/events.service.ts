@@ -103,7 +103,15 @@ export class EventsService extends BaseService<Events> {
   }
 
   async getEventDetail(id: number): Promise<any> {
-    return this.eventRepository.getEventDetail(id);
+    const cachedEvent = await this.redisService.getEvent(id);
+    if (cachedEvent) {
+      return cachedEvent;
+    }
+    const event = await this.eventRepository.getEventDetail(id);
+    if(!event) throw new NotFoundException(`Event with id "${id}" not found`);
+    await this.redisService.setEvent(id, event, 3600);
+
+    return event;
   }
 
   async getEventSuggestions(id: number): Promise<any> {
@@ -134,20 +142,8 @@ export class EventsService extends BaseService<Events> {
   }
 
   async findOne(id: number) {
-    // Thử lấy từ cache trước
-    const cachedEvent = await this.redisService.getEvent(id);
-    if (cachedEvent) {
-      console.log('📦 Event loaded from cache');
-      return cachedEvent;
-    }
-
-    // Nếu không có trong cache, lấy từ database
     const event = await this.eventsRepo.findById(id);
-
-    // Lưu vào cache
-    await this.redisService.setEvent(id, event, 3600); // Cache 1 giờ
-    console.log('💾 Event saved to cache');
-
+    if(!event) throw new NotFoundException(`Event with id "${id}" not found`);
     return event;
   }
 
