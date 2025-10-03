@@ -69,7 +69,6 @@ export class EventsService extends BaseService<Events> {
 
     const fromDate = new Date(from);
     const toDate = new Date(to);
-
     return this.eventRepository.getEventsByWeekOrByMonth(fromDate, toDate);
   }
 
@@ -82,13 +81,25 @@ export class EventsService extends BaseService<Events> {
     cate?: string;
     page: number;
     limit: number;
+    from?: string;
+    to?: string;
   }): Promise<any> {
-
-    const { q, cate, page, limit } = params;
+    const { q, cate, page, limit, from, to } = params;
 
     const skip = (page - 1) * limit;
 
-    return this.eventRepository.searchEvents({ q, cate, page, limit, skip });
+    const fromDate = from ? new Date(from) : undefined;
+    const toDate = to ? new Date(to) : undefined;
+
+    return this.eventRepository.searchEvents({
+      q,
+      cate,
+      page,
+      limit,
+      skip,
+      fromDate,
+      toDate,
+    });
   }
 
   async getEventDetail(id: number): Promise<any> {
@@ -122,20 +133,19 @@ export class EventsService extends BaseService<Events> {
 
   async publish(eventId: number) {
     const event = await this.eventsRepo.findById(eventId);
-    if (!event) throw new NotFoundException(`Event with id "${eventId}" not found`);
-    if (!event) throw new NotFoundException(`Event with id "${eventId}" not found`);
+    if (!event)
+      throw new NotFoundException(`Event with id "${eventId}" not found`);
+    if (!event)
+      throw new NotFoundException(`Event with id "${eventId}" not found`);
     event.status = ApprovalStatus.PENDING;
     return this.eventsRepo.update(eventId, event);
   }
-
 
   async findOne(id: number) {
     const event = await this.eventsRepo.findById(id);
     if(!event) throw new NotFoundException(`Event with id "${id}" not found`);
     return event;
   }
-
-
 
   findBySlug(slug: string) {
     return this.eventsRepo.findBySlug(slug);
@@ -313,7 +323,11 @@ export class EventsService extends BaseService<Events> {
     return responseCustomize(data, total, pageNumber, limitNumber);
   }
 
-  async getMyEvents(userId: number, pagination: PaginationQueryDto, type: getMyEventDto) {
+  async getMyEvents(
+    userId: number,
+    pagination: PaginationQueryDto,
+    type: getMyEventDto,
+  ) {
     switch (type.type) {
       case 'draft':
         return this.getDraftEvents(userId, pagination);
