@@ -70,7 +70,6 @@ export class AuthController {
     return { access_token, refresh_token, user };
   }
 
-  @UseGuards(JwtRefreshGuard)
   @Post('refresh')
   refresh(@Req() req: any, @Res({ passthrough: true }) res: Response) {
     const payload = req.user;

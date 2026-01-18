@@ -91,8 +91,6 @@ export class OrdersService {
         ShowId,
       });
 
-      console.log("createRes", createRes);
-
       if (!createRes.payUrl) {
         this.logger.warn(`MoMo createPayment failed for ${orderNumber}`, createRes?.raw);
         throw new BadRequestException('Không tạo được giao dịch MoMo');
@@ -106,22 +104,6 @@ export class OrdersService {
       };
 
     }
-  }
-
-  private async waitForOrderCreated(orderNumber: string, timeoutMs: number): Promise<void> {
-    const startTime = Date.now();
-
-    while (Date.now() - startTime < timeoutMs) {
-      const order = await this.ordersRepository.findByOrderNumber(orderNumber);
-      if (order) {
-        this.logger.log(`✅ Order ${orderNumber} created successfully`);
-        return;
-      }
-
-      await new Promise(resolve => setTimeout(resolve, 50));
-    }
-
-    throw new Error(`Order ${orderNumber} not created within ${timeoutMs}ms`);
   }
 
 
@@ -161,7 +143,6 @@ export class OrdersService {
           }
         );
       }
-      // 4. Xử lý theo kết quả thanh toán
       if (payload.status === ORDER_STATUS.PAID) {
         if (order.email) {
           await this.rabbitmqService.publishEmailNotification({
@@ -310,9 +291,11 @@ export class OrdersService {
     const { data, total } = await this.ordersRepository.getMyTickets(userId, statusOrder, compareTime, date, pageNumber, limitNumber);
     return responseCustomize(data, total, pageNumber, limitNumber);
   }
+  
   async getOrderStatus(status: string, timeline: string, user: any) {
     return this.ordersRepository.getOrderStatus(status, timeline, user);
   }
+
   async getElectronicTicket(orderNumber: string) {
     const order = await this.ordersRepository.getElectronicTicket(orderNumber);
     if (!order) throw new NotFoundException('Order was not found');

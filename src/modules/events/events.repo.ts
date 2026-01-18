@@ -5,6 +5,7 @@ import { Events } from 'src/database/entities/Events';
 import { Repository } from 'typeorm';
 import { CategoryRepository } from '../categories/category.repo';
 import { CategoryResponse } from 'src/common/interface/category-event-res.interface';
+import { PaginationQueryDto } from 'src/common/dto/pagination-query.dto';
 @Injectable()
 export class EventRepository extends BaseRepository<Events> {
   constructor(
@@ -42,7 +43,7 @@ export class EventRepository extends BaseRepository<Events> {
         ORDER BY t.price ASC
         LIMIT 1
       )`,
-    );
+      );
   }
 
   private async getEventsByType(options: {
@@ -120,7 +121,7 @@ export class EventRepository extends BaseRepository<Events> {
         orgLogoUrl: event.org_thumbnail,
         day: firstShow?.time_start?.toISOString() ?? null,
         price: minTicket?.price ?? null,
-        deeplink: event.settings[0]?.link,
+        deeplink: event.settings[0]?.url,
         isFree: (minTicket?.price ?? 0) === 0,
       });
     });
@@ -150,7 +151,7 @@ export class EventRepository extends BaseRepository<Events> {
           isFree: (minTicket?.price ?? 0) === 0,
           imageUrl: event.thumbnail,
           orgLogoUrl: event.org_thumbnail,
-          deeplink: event.settings[0]?.link,
+          deeplink: event.settings[0]?.url,
           day: firstShow?.time_start?.toISOString() ?? null,
         };
       }),
@@ -211,7 +212,7 @@ export class EventRepository extends BaseRepository<Events> {
       )`,
       )
       .getMany();
-          
+
     return events.map((event) => ({
       id: event.id,
       name: event.name,
@@ -242,7 +243,7 @@ export class EventRepository extends BaseRepository<Events> {
       time_start: event.shows[0]?.time_start?.toISOString() ?? null,
       time_end: event.shows[0]?.time_end?.toISOString() ?? null,
       price: event.shows[0]?.tickets[0]?.price ?? null,
-      deeplink: event.settings[0]?.link,
+      deeplink: event.settings[0]?.url,
       isFree: (event.shows[0]?.tickets[0]?.price ?? 0) === 0,
     }));
 
@@ -265,8 +266,12 @@ export class EventRepository extends BaseRepository<Events> {
     page: number;
     limit: number;
     skip: number;
+    fromDate?: Date;
+    toDate?: Date;
   }): Promise<any> {
-    const { q, cate, page, limit, skip } = params;
+    const { q, cate, page, limit, skip, fromDate, toDate } = params;
+
+    if (toDate) toDate.setHours(23, 59, 59, 999);
 
     const qb = await this.eventRepo
       .createQueryBuilder('event')
@@ -306,10 +311,10 @@ export class EventRepository extends BaseRepository<Events> {
         'ticket.id AS ticket_id',
         'ticket.price AS ticket_price',
         'ticket.is_free AS isFree',
-        'setting.link AS deeplink',
+        'setting.url AS deeplink',
       ])
       .skip(skip)
-      .take(limit)
+      .take(limit);
     if (q) {
       qb.where('LOWER(event.name) LIKE LOWER(:name)', { name: `%${q}%` });
     } else if (cate) {
@@ -338,9 +343,9 @@ export class EventRepository extends BaseRepository<Events> {
     //get object ticket minPrice
     const cheapestTicket = allTickets.length
       ? allTickets.reduce(
-          (min, t) => (t.price < min.price ? t : min),
-          allTickets[0],
-        )
+        (min, t) => (t.price < min.price ? t : min),
+        allTickets[0],
+      )
       : null;
 
     // ---- Lấy bản ghi show gần nhất (full record) : tương tự như lấy vé ----
@@ -348,10 +353,10 @@ export class EventRepository extends BaseRepository<Events> {
     const futureShows = event.shows.filter((s) => new Date(s.time_start) > now);
     const nearestShow = futureShows.length
       ? futureShows.reduce(
-        (nearest, s) =>
-          new Date(s.time_start) < new Date(nearest.time_start) ? s : nearest,
-        futureShows[0],
-      )
+          (nearest, s) =>
+            new Date(s.time_start) < new Date(nearest.time_start) ? s : nearest,
+          futureShows[0],
+        )
       : null;
 
     return {
@@ -406,13 +411,66 @@ export class EventRepository extends BaseRepository<Events> {
         orgLogoUrl: event.org_thumbnail,
         day: firstShow?.time_start?.toISOString() ?? null,
         price: minTicket?.price ?? null,
-        deeplink: event.settings[0]?.link,
+        deeplink: event.settings[0]?.url,
         isFree: (minTicket?.price ?? 0) === 0,
       });
     });
 
     return Object.values(categoriesMap);
   }
+  async getPastEvents(userId: number, page: number, limit: number, search?: string): Promise<{ data: Events[]; total: number; page: number; limit: number }> {
+    const skip = (page - 1) * limit;
+    const now = new Date();
+
+    const qb = this.repository.createQueryBuilder('events')
+      .leftJoinAndSelect('events.shows', 'show')
+      .where('events.created_by = :userId', { userId })
+      .where(qb => {
+        const sub = qb.subQuery()
+          .select('MAX(s.time_end)', 'last_end')
+          .from('shows', 's')
+          .where('s.event_id = events.id')
+          .getQuery();
+        return `${sub} < :now`;
+      }, { now })
+      .orderBy('show.time_start', 'ASC')
+    if (search) {
+      qb.andWhere(
+        '(events.name LIKE :search OR events.name_address LIKE :search OR events.district LIKE :search OR events.province LIKE :search OR events.ward LIKE :search)',
+        { search: `%${search}%` }
+      );
+    }
+    qb.skip(skip).take(limit);
+
+    const [data, total] = await qb.getManyAndCount();
+
+    return { data, total, page, limit }
+  }
+  async getUpcomingEvents(userId: number, page: number, limit: number, search): Promise<{ data: Events[]; total: number; }> {
+    const skip = (page - 1) * limit;
+    const now = new Date();
+
+    const qb = this.eventRepo.createQueryBuilder('events')
+      .leftJoinAndSelect('events.shows', 'show')
+      .where('events.created_by = :userId', { userId })
+      .andWhere('show.time_start > :now', { now })
+      .orderBy('show.time_start', 'ASC')
+
+    if (search) {
+      qb.andWhere(
+        '(events.name LIKE :search OR events.name_address LIKE :search OR events.district LIKE :search OR events.province LIKE :search OR events.ward LIKE :search)',
+        { search: `%${search}%` }
+      );
+    }
+
+    qb.skip(skip).take(limit);
+    const [data, total] = await qb.getManyAndCount();
+
+    return {
+      data,
+      total,
+    }
+  }
 }
-    
-    
+
+

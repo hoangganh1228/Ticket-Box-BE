@@ -17,7 +17,7 @@ import { Tickets } from 'src/database/entities/Tickets';
     TicketsModule, 
     EventsModule,
     TicketsModule,
-    RedisModule, // Thêm RedisModule
+    RedisModule, 
   ],
   controllers: [ShowsController],
   providers: [ShowsService, ShowsRepository, TicketsRepository],

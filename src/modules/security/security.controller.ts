@@ -8,7 +8,6 @@ export class SecurityController {
   constructor(private readonly securityService: SecurityService) {}
 
   @Post('verify')
-  @HttpCode(HttpStatus.OK)
   async verify(@Body() dto: VerifyTurnstileDto, @Req() req: any) {
     const remoteIp =
       (req.headers['x-forwarded-for'] as string)?.split(',')[0]?.trim() ||

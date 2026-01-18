@@ -69,7 +69,6 @@ export class EventsService extends BaseService<Events> {
 
     const fromDate = new Date(from);
     const toDate = new Date(to);
-
     return this.eventRepository.getEventsByWeekOrByMonth(fromDate, toDate);
   }
 
@@ -82,17 +81,37 @@ export class EventsService extends BaseService<Events> {
     cate?: string;
     page: number;
     limit: number;
+    from?: string;
+    to?: string;
   }): Promise<any> {
-
-    const { q, cate, page, limit } = params;
+    const { q, cate, page, limit, from, to } = params;
 
     const skip = (page - 1) * limit;
 
-    return this.eventRepository.searchEvents({ q, cate, page, limit, skip });
+    const fromDate = from ? new Date(from) : undefined;
+    const toDate = to ? new Date(to) : undefined;
+
+    return this.eventRepository.searchEvents({
+      q,
+      cate,
+      page,
+      limit,
+      skip,
+      fromDate,
+      toDate,
+    });
   }
 
   async getEventDetail(id: number): Promise<any> {
-    return this.eventRepository.getEventDetail(id);
+    const cachedEvent = await this.redisService.getEvent(id);
+    if (cachedEvent) {
+      return cachedEvent;
+    }
+    const event = await this.eventRepository.getEventDetail(id);
+    if(!event) throw new NotFoundException(`Event with id "${id}" not found`);
+    await this.redisService.setEvent(id, event, 3600);
+
+    return event;
   }
 
   async getEventSuggestions(id: number): Promise<any> {
@@ -114,32 +133,19 @@ export class EventsService extends BaseService<Events> {
 
   async publish(eventId: number) {
     const event = await this.eventsRepo.findById(eventId);
-    if (!event) throw new NotFoundException(`Event with id "${eventId}" not found`);
-    if (!event) throw new NotFoundException(`Event with id "${eventId}" not found`);
+    if (!event)
+      throw new NotFoundException(`Event with id "${eventId}" not found`);
+    if (!event)
+      throw new NotFoundException(`Event with id "${eventId}" not found`);
     event.status = ApprovalStatus.PENDING;
     return this.eventsRepo.update(eventId, event);
   }
 
-
   async findOne(id: number) {
-    // Thử lấy từ cache trước
-    const cachedEvent = await this.redisService.getEvent(id);
-    if (cachedEvent) {
-      console.log('📦 Event loaded from cache');
-      return cachedEvent;
-    }
-
-    // Nếu không có trong cache, lấy từ database
     const event = await this.eventsRepo.findById(id);
-
-    // Lưu vào cache
-    await this.redisService.setEvent(id, event, 3600); // Cache 1 giờ
-    console.log('💾 Event saved to cache');
-
+    if(!event) throw new NotFoundException(`Event with id "${id}" not found`);
     return event;
   }
-
-
 
   findBySlug(slug: string) {
     return this.eventsRepo.findBySlug(slug);
@@ -271,37 +277,20 @@ export class EventsService extends BaseService<Events> {
     return responseCustomize(data, total, pageNumber, limitNumber);
   }
 
-  async getUpcomingEvents() {
-    const now = new Date();
-    const events = await this.eventsRepo.findAll({
-      relations: { shows: true },
-      order: { shows: { time_start: 'ASC' } }, // để shows[0] là show đầu tiên
-      select: {
-        id: true, name: true, thumbnail: true, banner: true, slug: true, status: true,
-        shows: { time_start: true, time_end: true, id: true, event_id: true }
-      } as any,
-    });
-    return events.filter(e => e.shows?.length && new Date(e.shows[0].time_start) > now);
+  async getUpcomingEvents(userId, pagination: PaginationQueryDto) {
+    const { page, limit, search } = pagination;
+    const pageNumber = parseInt(String(page), 10);
+    const limitNumber = parseInt(String(limit), 10);
+    const { data, total } = await this.eventRepository.getUpcomingEvents(userId, pageNumber, limitNumber, search);
+    return responseCustomize(data, total, pageNumber, limitNumber);
   }
 
-  async getPastEvents(userId, pagination: PaginationQueryDto) {
-    const now = new Date();
-    const events = await this.eventsRepo.findAll({
-      relations: { shows: true },
-      order: { shows: { time_start: 'ASC' } },
-      select: {
-        id: true, name: true, thumbnail: true, banner: true, slug: true, status: true,
-        shows: { time_start: true, time_end: true, id: true, event_id: true }
-      } as any,
-    });
-
-    const getLastEnd = (shows: { time_start: Date; time_end?: Date }[]) => {
-      const sorted = [...shows].sort((a, b) => +new Date(a.time_start) - +new Date(b.time_start));
-      const last = sorted[sorted.length - 1];
-      return last.time_end ?? last.time_start;
-    };
-
-    return events.filter(e => e.shows?.length && new Date(getLastEnd(e.shows)) < now);
+  async getPastEvents(userId: number, pagination: PaginationQueryDto) {
+    const { page = 1, limit = 10, search } = pagination;
+    const pageNumber = parseInt(String(page), 10);
+    const limitNumber = parseInt(String(limit), 10);
+    const { data, total } = await this.eventRepository.getPastEvents(userId, pageNumber, limitNumber, search);
+    return responseCustomize(data, total, pageNumber, limitNumber);
   }
 
   async getPendingEvents(userId, pagination: PaginationQueryDto) {
@@ -334,14 +323,18 @@ export class EventsService extends BaseService<Events> {
     return responseCustomize(data, total, pageNumber, limitNumber);
   }
 
-  async getMyEvents(userId: number, pagination: PaginationQueryDto, type: getMyEventDto) {
+  async getMyEvents(
+    userId: number,
+    pagination: PaginationQueryDto,
+    type: getMyEventDto,
+  ) {
     switch (type.type) {
       case 'draft':
         return this.getDraftEvents(userId, pagination);
       case 'pending':
         return this.getPendingEvents(userId, pagination);
       case 'upcoming':
-        return this.getUpcomingEvents();
+        return this.getUpcomingEvents(userId, pagination);
       case 'past':
         return this.getPastEvents(userId, pagination);
       default:

@@ -35,7 +35,6 @@ export class ShowsController {
     return this.showsService.findOne(eventId, showId);
   }
 
-
   @Delete(':eventId/showings/:id')
   remove(
     @Param('eventId', ParseIntPipe) eventId: number,
